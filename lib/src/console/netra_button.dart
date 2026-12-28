@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:netra/netra.dart';
-import 'package:netra/src/console/netra_auth_screen.dart';
+import 'package:netra/src/console/netra_shell.dart';
+import 'package:netra/src/netra.dart';
 
-const double _buttonSize = 52.0;
-const double _edgeMargin = 12.0;
+const double _size = 52;
+const double _margin = 12;
 
-/// The draggable floating button that opens and closes the console.
+/// The button that floats over the app and opens the console. It can be
+/// dragged and rests at the nearest side.
 class NetraButton extends StatefulWidget {
   final Netra instance;
 
@@ -18,137 +19,81 @@ class NetraButton extends StatefulWidget {
   State<NetraButton> createState() => _NetraButtonState();
 }
 
-class _NetraButtonState extends State<NetraButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _animationController;
-  Animation<Offset>? _animation;
-  Offset _offset = Offset.zero;
+class _NetraButtonState extends State<NetraButton> {
+  /// Where it is, from 0 to 1 of the free space, so it stays on screen when
+  /// the phone turns.
+  Offset _position = const Offset(1, 0.5);
   bool _isDragging = false;
 
   @override
-  void initState() {
-    super.initState();
-    _animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 300),
-    )..addListener(() {
-        final animation = _animation;
-        if (animation != null) setState(() => _offset = animation.value);
-      });
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        final size = MediaQuery.of(context).size;
-        setState(() {
-          _offset = Offset(
-            size.width - _buttonSize - _edgeMargin,
-            (size.height / 2) - _edgeMargin,
-          );
-        });
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _animationController.dispose();
-    super.dispose();
-  }
-
-  void _onPanStart(DragStartDetails details) {
-    _animationController.stop();
-    setState(() => _isDragging = true);
-  }
-
-  void _updatePosition(DragUpdateDetails details) {
-    final size = MediaQuery.of(context).size;
-    setState(() {
-      _offset = Offset(
-        (_offset.dx + details.delta.dx).clamp(0, size.width - _buttonSize),
-        (_offset.dy + details.delta.dy).clamp(0, size.height - _buttonSize),
-      );
-    });
-  }
-
-  void _snapToEdge(DragEndDetails details) {
-    final size = MediaQuery.of(context).size;
-    final distanceToLeft = _offset.dx;
-    final distanceToRight = size.width - (_offset.dx + _buttonSize);
-    final targetX = distanceToLeft < distanceToRight
-        ? _edgeMargin
-        : size.width - _buttonSize - _edgeMargin;
-
-    _animation = Tween<Offset>(
-      begin: _offset,
-      end: Offset(targetX, _offset.dy),
-    )
-        .chain(CurveTween(curve: Curves.easeOutExpo))
-        .animate(_animationController);
-
-    _animationController.forward(from: 0);
-    setState(() => _isDragging = false);
-  }
-
-  void _onTap() {
-    if (_isDragging) return;
-
-    if (widget.instance.button.isConsoleOpen.value) {
-      Navigator.of(context).pop();
-    } else {
-      Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) => NetraAuthScreen(widget.instance),
-          settings: const RouteSettings(name: '/netra_auth'),
-        ),
-      );
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Positioned(
-      left: _offset.dx,
-      top: _offset.dy,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
+    final instance = widget.instance;
+    final media = MediaQuery.of(context);
+    final area = (media.padding + const EdgeInsets.all(_margin))
+        .deflateRect(Offset.zero & media.size);
+    final space = Size(
+      (area.width - _size).clamp(1, double.infinity),
+      (area.height - _size).clamp(1, double.infinity),
+    );
+    final colors = NetraShell.themeOf(context, instance).colorScheme;
+
+    return AnimatedPositioned(
+      duration: _isDragging || media.disableAnimations
+          ? Duration.zero
+          : const Duration(milliseconds: 250),
+      curve: Curves.easeOutQuart,
+      left: area.left + _position.dx * space.width,
+      top: area.top + _position.dy * space.height,
+      width: _size,
+      height: _size,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: instance.button.isConsoleOpen,
+        builder: (context, isOpen, child) => Offstage(
+          offstage: isOpen,
+          child: child,
+        ),
         child: GestureDetector(
-          onPanStart: _onPanStart,
-          onPanUpdate: _updatePosition,
-          onPanEnd: _snapToEdge,
-          child: ValueListenableBuilder<bool>(
-            valueListenable: widget.instance.button.isConsoleOpen,
-            builder: (_, isOpen, __) {
-              return GestureDetector(
-                onTap: _onTap,
-                onDoubleTap: () {
-                  if (!isOpen && !_isDragging) {
-                    widget.instance.onRocketDoubleTapped?.call(context);
-                  }
-                },
-                onLongPress: () {
-                  if (!isOpen && !_isDragging) {
-                    widget.instance.onRocketLongPressed?.call(context);
-                  }
-                },
-                child: AnimatedContainer(
-                  duration: kThemeAnimationDuration,
-                  width: _buttonSize,
-                  height: _buttonSize,
-                  decoration: BoxDecoration(
-                    color: isOpen ? Colors.red : Colors.lightBlue,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(
-                    isOpen ? Icons.close : Icons.terminal,
-                    size: 28,
-                    color: Colors.white,
-                  ),
+          onPanStart: (_) => setState(() => _isDragging = true),
+          onPanUpdate: (details) => setState(() {
+            _position = Offset(
+              (_position.dx + details.delta.dx / space.width).clamp(0, 1),
+              (_position.dy + details.delta.dy / space.height).clamp(0, 1),
+            );
+          }),
+          onPanEnd: (_) => _settle(),
+          onPanCancel: _settle,
+          child: Semantics(
+            button: true,
+            label: instance.strings.openConsole,
+            child: Material(
+              color: colors.inverseSurface,
+              elevation: 4,
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => instance.openConsole(context),
+                // Only when used: waiting for a second tap delays the first.
+                onDoubleTap: instance.onRocketDoubleTapped == null
+                    ? null
+                    : () => instance.onRocketDoubleTapped!(context),
+                onLongPress: instance.onRocketLongPressed == null
+                    ? null
+                    : () => instance.onRocketLongPressed!(context),
+                child: Icon(
+                  Icons.terminal_rounded,
+                  size: 26,
+                  color: colors.onInverseSurface,
                 ),
-              );
-            },
+              ),
+            ),
           ),
         ),
       ),
     );
   }
+
+  void _settle() => setState(() {
+        _isDragging = false;
+        _position = Offset(_position.dx < 0.5 ? 0 : 1, _position.dy);
+      });
 }

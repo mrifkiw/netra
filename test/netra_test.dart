@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netra/netra.dart';
 import 'package:netra/src/extensions/entry_extensions.dart';
@@ -245,16 +247,19 @@ void main() {
       netra.openConsole(context);
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'wrong');
-      await tester.tap(find.byIcon(Icons.login));
+      await tester.tap(find.text('Unlock'));
       await tester.pumpAndSettle();
       expect(find.byType(NetraDashboardScreen), findsNothing);
+      expect(find.text('Wrong password. Try again.'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), 'right');
-      await tester.tap(find.byIcon(Icons.login));
+      await tester.tap(find.text('Unlock'));
       await tester.pumpAndSettle();
       expect(find.byType(NetraDashboardScreen), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.lock_rounded));
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lock console'));
       await tester.pumpAndSettle();
       expect(find.text('app page'), findsOneWidget);
       expect(netra.isLocked, isTrue);
@@ -277,17 +282,69 @@ void main() {
       expect(find.text('pineapple'), findsOneWidget);
     });
 
-    testWidgets('an opened entry stays open when a new one arrives',
+    testWidgets('the list stays still while reading further down',
         (tester) async {
-      final netra = build()..log(List.filled(20, 'line').join('\n'));
+      final netra = build();
+      for (var i = 0; i < 100; i++) {
+        netra.log('entry $i');
+      }
       await tester.pumpWidget(MaterialApp(home: NetraDashboardScreen(netra)));
+      await tester.drag(find.byType(ListView), const Offset(0, -900));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Show more'));
+      final visible = find.textContaining('entry ').at(6);
+      final text = tester.widget<Text>(visible).data!;
+      final before = tester.getTopLeft(visible);
+
+      netra
+        ..log('new a')
+        ..log('new b');
       await tester.pumpAndSettle();
-      netra.log('new');
+      expect(tester.getTopLeft(find.text(text)), before);
+
+      await tester.tap(find.text('2 new entries'));
       await tester.pumpAndSettle();
-      expect(find.text('new'), findsOneWidget);
-      expect(find.text('Show less'), findsOneWidget);
+      expect(find.text('new b'), findsOneWidget);
+      expect(find.text('2 new entries'), findsNothing);
+    });
+
+    testWidgets('filters show their own entries and problems', (tester) async {
+      final netra = build()
+        ..log('plain')
+        ..log('careful', level: NetraLevel.warning)
+        ..log('broken', stackTrace: StackTrace.current)
+        ..database(target: 'language', value: 'en', source: 'prefs');
+      await tester.pumpWidget(MaterialApp(home: NetraDashboardScreen(netra)));
+
+      await tester.tap(find.text('Problems 2'));
+      await tester.pumpAndSettle();
+      expect(find.text('careful'), findsOneWidget);
+      expect(find.text('broken'), findsOneWidget);
+      expect(find.text('plain'), findsNothing);
+
+      await tester.tap(find.text('Network'));
+      await tester.pumpAndSettle();
+      expect(find.text('No requests yet'), findsOneWidget);
+    });
+
+    testWidgets('clearing can be undone, before entries that came since',
+        (tester) async {
+      final netra = build()
+        ..log('first')
+        ..log('second', level: NetraLevel.error);
+      await tester.pumpWidget(MaterialApp(home: NetraDashboardScreen(netra)));
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clear all'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nothing logged yet'), findsOneWidget);
+      expect(netra.logs.problems, 0);
+
+      netra.log('third');
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(netra.logs.value.map((e) => e.contents.first),
+          ['third', 'second', 'first']);
+      expect(netra.logs.problems, 1);
     });
 
     testWidgets('request details open in both capture modes', (tester) async {
@@ -301,14 +358,141 @@ void main() {
         await tester.tap(find.text('POST'));
         await tester.pumpAndSettle();
         final full = capture == NetraNetworkCapture.full;
-        expect(find.text('BODY'), full ? findsOneWidget : findsNothing);
-        await tester.tap(find.text('Response'));
-        await tester.pumpAndSettle();
         expect(find.text('200 OK'), findsOneWidget);
+        expect(find.text('Body'), full ? findsOneWidget : findsNothing);
         expect(find.textContaining('are not kept'),
             full ? findsNothing : findsOneWidget);
+        if (full) {
+          expect(find.textContaining('"token"'), findsOneWidget);
+          await tester.tap(find.text('Request'));
+          await tester.pumpAndSettle();
+          expect(find.textContaining('"name": "A"'), findsOneWidget);
+        }
         expect(find.textContaining(_secret), findsNothing);
       }
+    });
+
+    testWidgets('a large body is laid out in parts and copied whole',
+        (tester) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      final text = [
+        for (var i = 0; i < 3000; i++) 'line $i',
+        'x' * 5000,
+      ].join('\n');
+      final netra = build()..log(text);
+      await tester.pumpWidget(MaterialApp(home: NetraDashboardScreen(netra)));
+      await tester.tap(find.textContaining('line 0'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('line 0\n'), findsOneWidget);
+      expect(find.textContaining('line 2900\n'), findsNothing);
+      await tester.tap(find.byTooltip('Copy: Message'));
+      await tester.pump();
+      expect(copied, text);
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+    });
+
+    testWidgets('fits light, dark, large text, small screens and no Material',
+        (tester) async {
+      final view = tester.view..devicePixelRatio = 1;
+      addTearDown(view.reset);
+      Widget app(Netra netra, ThemeData theme, double scale) => MaterialApp(
+            key: UniqueKey(),
+            theme: theme,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+            home: NetraDashboardScreen(netra),
+          );
+      // Many apps give buttons an endless width.
+      final wide = ThemeData(
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(double.infinity, 56),
+          ),
+        ),
+      );
+      for (final theme in [ThemeData.light(), ThemeData.dark(), wide]) {
+        for (final size in const [Size(320, 568), Size(700, 330)]) {
+          for (final scale in [1.0, 2.0]) {
+            view.physicalSize = size;
+            final netra = Netra(
+              disableDebugConsoleLogs: true,
+              networkCapture: NetraNetworkCapture.full,
+              onExport: (_) {},
+              onShare: (_) {},
+              tools: [
+                NetraTool(
+                  label: 'Server',
+                  icon: Icons.dns_outlined,
+                  builder: (_) => const Text('my tool'),
+                ),
+              ],
+            )
+              ..log('A long message ' * 30, source: 'Somewhere')
+              ..database(target: 'language', value: 'en', source: 'prefs');
+            await tester.runAsync(() => send(netra));
+            await tester.pumpWidget(app(netra, theme, scale));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('POST'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.byType(BackButton));
+            await tester.pumpAndSettle();
+            await tester.tap(find.byIcon(Icons.handyman_outlined));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Server'));
+            await tester.pumpAndSettle();
+            expect(find.text('my tool'), findsOneWidget);
+            expect(tester.takeException(), isNull);
+          }
+        }
+      }
+
+      final netra = build()..log('hello');
+      await tester.pumpWidget(CupertinoApp(home: NetraDashboardScreen(netra)));
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Clear all'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('texts and theme can be replaced', (tester) async {
+      final netra = Netra(
+        disableDebugConsoleLogs: true,
+        strings: const NetraStrings(title: 'Konsol', all: 'Semua'),
+        theme: (_) => ThemeData(scaffoldBackgroundColor: Colors.pink),
+      );
+      await tester.pumpWidget(MaterialApp(home: NetraDashboardScreen(netra)));
+      expect(find.text('Konsol'), findsOneWidget);
+      expect(find.text('Semua'), findsOneWidget);
+      final context = tester.element(find.text('Konsol'));
+      expect(Theme.of(context).scaffoldBackgroundColor, Colors.pink);
+    });
+
+    testWidgets('its menus are not logged as pages', (tester) async {
+      final netra = build(customTab: const Text('old tab'));
+      final context = await pumpApp(tester, observed: netra);
+      netra.clear();
+      netra.openConsole(context);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tools'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Custom'));
+      await tester.pumpAndSettle();
+      expect(find.text('old tab'), findsOneWidget);
+      expect(netra.logs.value, isEmpty);
     });
 
     testWidgets('ten taps show the button, and again after hiding it',
@@ -329,6 +513,68 @@ void main() {
         await tester.pumpAndSettle();
         expect(netra.isOverlayAttached, isFalse);
       }
+    });
+
+    testWidgets('a hidden button stays hidden until asked for', (tester) async {
+      final netra = build();
+      final context = await pumpApp(tester);
+      netra.attach(context: context, visible: true);
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Open console'), findsOneWidget);
+
+      netra.openConsole(context);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hide floating button'));
+      await tester.pumpAndSettle();
+      expect(netra.button.isHidden.value, isTrue);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      netra.attach(context: context, visible: true);
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Open console'), findsNothing);
+
+      netra.button.isHidden.value = false;
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Open console'), findsOneWidget);
+    });
+
+    testWidgets('the button shows from a navigator key, moves and opens',
+        (tester) async {
+      final netra = build();
+      final key = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(navigatorKey: key, home: const Text('app page')),
+      );
+      netra.attach(context: key.currentContext!, visible: true);
+      await tester.pumpAndSettle();
+
+      final button = find.byIcon(Icons.terminal_rounded);
+      await tester.drag(button, const Offset(-600, -100));
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(button).dx, lessThan(100));
+
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byType(NetraDashboardScreen), findsOneWidget);
+    });
+
+    testWidgets('an app without the button opens the console with ten taps',
+        (tester) async {
+      final netra = Netra(floatingButton: false, disableDebugConsoleLogs: true);
+      await tester.pumpWidget(MaterialApp(
+        home: Center(
+          child: NetraMagicalTap(netra: netra, child: const Text('tap')),
+        ),
+      ));
+      for (var i = 0; i < 10; i++) {
+        await tester.tap(find.text('tap'));
+      }
+      await tester.pumpAndSettle();
+      expect(netra.isOverlayAttached, isFalse);
+      expect(find.byType(NetraDashboardScreen), findsOneWidget);
     });
   });
 }

@@ -4,8 +4,10 @@ import 'package:dio/dio.dart';
 import 'package:netra/netra.dart';
 
 extension NetraNetworkEntryXs on NetworkNetraEntry {
+  bool get hasDuration => request.sentAt != null && response.receivedAt != null;
+
   String get asReadableDuration {
-    if (request.sentAt == null || response.receivedAt == null) {
+    if (!hasDuration) {
       return 'N/A ms';
     }
 

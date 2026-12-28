@@ -1,0 +1,150 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:netra/src/netra.dart';
+
+/// What every console screen stands on: the app's theme or the one passed to
+/// Netra, and its own snack bars. It also works in an app without Material.
+class NetraShell extends StatelessWidget {
+  const NetraShell({
+    Key? key,
+    required this.instance,
+    required this.builder,
+  }) : super(key: key);
+
+  final Netra instance;
+  final WidgetBuilder builder;
+
+  static ThemeData themeOf(BuildContext context, Netra instance) {
+    final custom = instance.theme?.call(context);
+    if (custom != null) return custom;
+    if (context.findAncestorWidgetOfExactType<Theme>() != null) {
+      return Theme.of(context);
+    }
+    return ThemeData(
+      colorSchemeSeed: Colors.blueGrey,
+      brightness: MediaQuery.platformBrightnessOf(context),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shell = Theme(
+      data: themeOf(context, instance),
+      child: ScaffoldMessenger(child: Builder(builder: builder)),
+    );
+    if (Localizations.of<MaterialLocalizations>(
+            context, MaterialLocalizations) !=
+        null) {
+      return shell;
+    }
+    return Localizations.override(
+      context: context,
+      delegates: const [DefaultMaterialLocalizations.delegate],
+      child: shell,
+    );
+  }
+}
+
+/// Copies [text] and says so.
+void netraCopy(BuildContext context, Netra instance, String text) {
+  HapticFeedback.lightImpact();
+  Clipboard.setData(ClipboardData(text: text));
+  netraMessage(context, instance.strings.copied);
+}
+
+void netraMessage(
+  BuildContext context,
+  String text, {
+  SnackBarAction? action,
+}) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(text),
+        action: action,
+        duration: Duration(seconds: action == null ? 2 : 6),
+      ),
+    );
+}
+
+/// For numbers that change or line up.
+const netraTabular = [FontFeature.tabularFigures()];
+
+/// A button size that no app theme can stretch: many set an infinite width,
+/// which fails inside a row.
+const netraButtonSize = Size(48, 48);
+
+class NetraMenuItem {
+  const NetraMenuItem(this.icon, this.label, this.onTap);
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+}
+
+/// Opens a menu at the button. Its route has a name that is not logged, which
+/// `PopupMenuButton` cannot give it.
+class NetraMenuButton extends StatelessWidget {
+  const NetraMenuButton({
+    Key? key,
+    required this.tooltip,
+    required this.items,
+    this.icon = Icons.more_vert_rounded,
+    this.label,
+  }) : super(key: key);
+
+  final String tooltip;
+  final IconData icon;
+
+  /// Shown beside the icon. Null: only the icon.
+  final String? label;
+
+  /// Asked for when the menu opens.
+  final List<NetraMenuItem> Function() items;
+
+  @override
+  Widget build(BuildContext context) => label == null
+      ? IconButton(
+          tooltip: tooltip,
+          onPressed: () => _open(context),
+          icon: Icon(icon),
+        )
+      : FilledButton.tonalIcon(
+          onPressed: () => _open(context),
+          style: FilledButton.styleFrom(
+            minimumSize: netraButtonSize,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+          ),
+          icon: Icon(icon, size: 20),
+          label: Text(label!),
+        );
+
+  Future<void> _open(BuildContext context) async {
+    final box = context.findRenderObject()! as RenderBox;
+    final overlay =
+        Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+    final chosen = await showMenu<NetraMenuItem>(
+      context: context,
+      routeSettings: const RouteSettings(name: '/netra_menu'),
+      position: RelativeRect.fromRect(
+        box.localToGlobal(Offset.zero, ancestor: overlay) & box.size,
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        for (final item in items())
+          PopupMenuItem(
+            value: item,
+            child: Row(
+              children: [
+                Icon(item.icon, size: 20),
+                const SizedBox(width: 12),
+                Flexible(child: Text(item.label)),
+              ],
+            ),
+          ),
+      ],
+    );
+    chosen?.onTap();
+  }
+}

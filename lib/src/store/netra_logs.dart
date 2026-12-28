@@ -20,6 +20,8 @@ class NetraLogs extends ChangeNotifier
   final _entries = ListQueue<NetraEntry>();
   final _counts = List<int>.filled(NetraType.values.length, 0);
 
+  int _problems = 0;
+
   List<NetraEntry>? _snapshot;
   bool _notifyScheduled = false;
   bool _disposed = false;
@@ -36,19 +38,37 @@ class NetraLogs extends ChangeNotifier
   /// How many entries there are of [type], without going through them.
   int count(NetraType type) => _counts[type.index];
 
+  /// How many entries are failed requests, warnings or errors.
+  int get problems => _problems;
+
   void add(NetraEntry entry) {
-    if (_entries.length >= capacity) {
-      _counts[_entries.removeFirst().type.index]--;
-    }
+    if (_entries.length >= capacity) _count(_entries.removeFirst(), -1);
     _entries.addLast(entry);
-    _counts[entry.type.index]++;
+    _count(entry, 1);
     _changed();
+  }
+
+  /// Puts back entries that [clear] removed, given newest first, as far as
+  /// there is room.
+  void restore(List<NetraEntry> entries) {
+    for (final entry in entries) {
+      if (_entries.length >= capacity) break;
+      _entries.addFirst(entry);
+      _count(entry, 1);
+    }
+    _changed();
+  }
+
+  void _count(NetraEntry entry, int change) {
+    _counts[entry.type.index] += change;
+    if (entry.isProblem) _problems += change;
   }
 
   void clear() {
     if (_entries.isEmpty) return;
     _entries.clear();
     _counts.fillRange(0, _counts.length, 0);
+    _problems = 0;
     _changed();
   }
 

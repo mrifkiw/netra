@@ -4,10 +4,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_auth_screen.dart';
 import 'package:netra/src/console/netra_button_controller.dart';
+import 'package:netra/src/console/netra_strings.dart';
 import 'package:netra/src/extensions/route_extensions.dart';
 import 'package:netra/src/models/navigation_action.dart';
 import 'package:netra/src/models/netra_entry.dart';
+import 'package:netra/src/models/netra_level.dart';
 import 'package:netra/src/models/netra_network_capture.dart';
+import 'package:netra/src/models/netra_tool.dart';
 import 'package:netra/src/redaction/netra_redactor.dart';
 import 'package:netra/src/store/netra_logs.dart';
 
@@ -34,7 +37,33 @@ class Netra {
   /// Whether to stop writing to the IDE's debug console as well.
   final bool disableDebugConsoleLogs;
 
+  @Deprecated('Use tools instead')
   final Widget? customTab;
+
+  final List<NetraTool> _tools;
+
+  /// Your own screens, opened from the console.
+  late final List<NetraTool> tools = [
+    ..._tools,
+    // ignore: deprecated_member_use_from_same_package
+    if (customTab != null)
+      NetraTool(
+        label: strings.customTool,
+        icon: Icons.extension_rounded,
+        // ignore: deprecated_member_use_from_same_package
+        builder: (_) => customTab!,
+      ),
+  ];
+
+  /// The console's theme. Null: the app's own theme.
+  final ThemeData Function(BuildContext context)? theme;
+
+  /// The console's texts.
+  final NetraStrings strings;
+
+  /// Whether there is a floating button at all. When false, open the console
+  /// with [openConsole].
+  final bool floatingButton;
 
   /// How much of each request is kept.
   final NetraNetworkCapture networkCapture;
@@ -55,11 +84,16 @@ class Netra {
     this.onRocketDoubleTapped,
     this.logBufferLength = 2500,
     this.disableDebugConsoleLogs = false,
-    this.customTab,
+    @Deprecated('Use tools instead') this.customTab,
+    List<NetraTool> tools = const [],
+    this.theme,
+    this.strings = const NetraStrings(),
+    this.floatingButton = true,
     this.networkCapture = NetraNetworkCapture.summary,
     this.maxContentLength = 100000,
     NetraRedactor? redactor,
-  }) : redactor = redactor ?? NetraRedactor();
+  })  : redactor = redactor ?? NetraRedactor(),
+        _tools = tools;
 
   /// Controls the floating button that opens the console.
   late final NetraButtonController button = NetraButtonController(this);
@@ -67,8 +101,11 @@ class Netra {
   /// The stored entries. Listen to it to follow them.
   late final NetraLogs logs = NetraLogs(logBufferLength);
 
+  /// Whether [password] is in use.
+  bool get hasPassword => password != null && !ignorePassword;
+
   /// Whether the console asks for [password] when it opens.
-  bool get isLocked => password != null && !ignorePassword && !_unlocked;
+  bool get isLocked => hasPassword && !_unlocked;
   bool _unlocked = false;
 
   /// Unlocks the console until [lock] or a restart. Returns whether
@@ -102,14 +139,22 @@ class Netra {
     StackTrace? stackTrace,
     bool write = true,
   }) =>
-      log('ERROR: $message\n\nTRACE: $stackTrace', write: write);
+      log(
+        message,
+        level: NetraLevel.error,
+        stackTrace: stackTrace,
+        write: write,
+      );
 
   /// Logs [message]. With [write] false it only goes to the IDE.
+  ///
+  /// The [level] is info, or error when there is a [stackTrace].
   void log(
     Object? message, {
     bool write = true,
     StackTrace? stackTrace,
     String? source,
+    NetraLevel? level,
   }) {
     if (!enabled || (!write && !_writesToIde)) return;
     try {
@@ -118,8 +163,11 @@ class Netra {
       if (write) {
         logs.add(
           PlainNetraEntry(
-            stackTrace == null ? text : '$text\n\n$stackTrace',
+            text,
             source: source,
+            level: level ??
+                (stackTrace == null ? NetraLevel.info : NetraLevel.error),
+            stackTrace: stackTrace?.toString(),
           ),
         );
       }
@@ -232,6 +280,10 @@ class Netra {
     } catch (_) {}
   }
 
+  /// Shows the floating button, unless someone hid it.
+  ///
+  /// [context] can be any context below the app's navigator, or the one of
+  /// the navigator's own key.
   void attach({
     required BuildContext context,
     required bool visible,

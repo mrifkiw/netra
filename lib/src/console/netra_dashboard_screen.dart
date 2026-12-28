@@ -1,8 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:netra/netra.dart';
-import 'package:netra/src/console/netra_entry_item.dart';
-import 'package:netra/src/console/netra_theme_wrapper.dart';
+import 'package:netra/src/console/netra_entry_tile.dart';
+import 'package:netra/src/console/netra_export.dart';
+import 'package:netra/src/console/netra_shell.dart';
+import 'package:netra/src/console/netra_strings.dart';
+import 'package:netra/src/models/netra_entry.dart';
+import 'package:netra/src/models/netra_tool.dart';
+import 'package:netra/src/models/netra_type.dart';
+import 'package:netra/src/netra.dart';
+import 'package:netra/src/store/netra_logs.dart';
 
+/// The console: every entry in one list, newest first, with the filters,
+/// search and tools at the bottom, near the thumb.
 class NetraDashboardScreen extends StatefulWidget {
   final Netra instance;
 
@@ -16,210 +24,368 @@ class NetraDashboardScreen extends StatefulWidget {
 }
 
 class _NetraDashboardScreenState extends State<NetraDashboardScreen> {
-  late final TextEditingController _controller;
+  final _search = TextEditingController();
+  final _filter = ValueNotifier(_Filter.all);
 
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController();
     widget.instance.button.setConsoleOpen(true);
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _search.dispose();
+    _filter.dispose();
     widget.instance.button.setConsoleOpen(false);
     super.dispose();
   }
 
-  void _exportAllLogs() {
-    final logs = widget.instance.logs.value;
-    if (logs.isEmpty) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text('No logs to export')),
-      );
-      return;
-    }
+  @override
+  Widget build(BuildContext context) {
+    final instance = widget.instance;
+    final strings = instance.strings;
 
-    final export = _generateExportData(logs);
-    widget.instance.onExport?.call(export);
+    return NetraShell(
+      instance: instance,
+      builder: (context) => Scaffold(
+        appBar: AppBar(
+          leading: const BackButton(),
+          title: Text(strings.title),
+          actions: [
+            if (instance.onExport != null)
+              IconButton(
+                tooltip: strings.export,
+                onPressed: () => _export(context, instance.onExport!),
+                icon: const Icon(Icons.ios_share_rounded),
+              ),
+            NetraMenuButton(
+              tooltip: strings.more,
+              items: () => _menu(context),
+            ),
+          ],
+        ),
+        body: LayoutBuilder(
+          builder: (context, constraints) => Column(
+            children: [
+              Expanded(
+                child: _EntryList(
+                  instance: instance,
+                  search: _search,
+                  filter: _filter,
+                ),
+              ),
+              _Controls(
+                instance: instance,
+                search: _search,
+                filter: _filter,
+                // Beside a keyboard in landscape there is only room to type.
+                showsFilters: constraints.maxHeight > 240,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
-  String _generateExportData(List<NetraEntry> logs) {
-    final buffer = StringBuffer();
+  List<NetraMenuItem> _menu(BuildContext context) {
+    final instance = widget.instance;
+    final strings = instance.strings;
+    final button = instance.button;
+    return [
+      if (instance.onExport == null)
+        NetraMenuItem(
+          Icons.copy_rounded,
+          strings.copyAll,
+          () => _export(context, (text) => netraCopy(context, instance, text)),
+        ),
+      if (instance.floatingButton)
+        button.isVisible.value
+            ? NetraMenuItem(
+                Icons.visibility_off_outlined,
+                strings.hideButton,
+                () => button.isHidden.value = true,
+              )
+            : NetraMenuItem(
+                Icons.visibility_outlined,
+                strings.showButton,
+                () => button.reveal(context),
+              ),
+      if (instance.hasPassword)
+        NetraMenuItem(Icons.lock_rounded, strings.lock, () {
+          instance.lock();
+          Navigator.of(context).pop();
+        }),
+      NetraMenuItem(
+        Icons.delete_outline_rounded,
+        strings.clear,
+        () => _clear(context),
+      ),
+    ];
+  }
 
-    // Compact header
-    final now = DateTime.now();
-    final sessionStart = logs.isNotEmpty ? logs.last.date : now;
-    final sessionEnd = logs.isNotEmpty ? logs.first.date : now;
-
-    buffer.writeln('📋 NETRA EXPORT');
-    buffer.writeln(
-        '🕐 ${now.day}/${now.month} session: ${sessionStart.hour}:${sessionStart.minute.toString().padLeft(2, '0')}-${sessionEnd.hour}:${sessionEnd.minute.toString().padLeft(2, '0')}');
-    buffer.writeln(
-        '📊 ${logs.length} entries (${logs.whereType<PlainNetraEntry>().length}📝 ${logs.whereType<NetworkNetraEntry>().length}🌐 ${logs.whereType<DatabaseNetraEntry>().length}💾 ${logs.whereType<NavigatorNetraEntry>().length}🧭)');
-    buffer.writeln('\n');
-
-    // Export logs in chronological order (reverse order since logs are stored newest first)
-    final chronologicalLogs = logs.reversed.toList();
-
-    for (int i = 0; i < chronologicalLogs.length; i++) {
-      final entry = chronologicalLogs[i];
-      final timestamp =
-          '[${entry.date.hour}:${entry.date.minute.toString().padLeft(2, '0')}:${entry.date.second.toString().padLeft(2, '0')}]';
-
-      // Add time separator for gaps > 5 minutes
-      if (i > 0) {
-        final prevEntry = chronologicalLogs[i - 1];
-        final timeDiff = entry.date.difference(prevEntry.date);
-        if (timeDiff.inMinutes >= 5) {
-          buffer.writeln('⏰ --- ${timeDiff.inMinutes}min gap ---');
-        }
-      }
-
-      buffer.writeln('$timestamp ${entry.toString()}');
-      if (i < chronologicalLogs.length - 1) buffer.writeln();
+  void _export(BuildContext context, void Function(String) send) {
+    final logs = widget.instance.logs;
+    if (logs.length == 0) {
+      netraMessage(context, widget.instance.strings.emptyTitle);
+    } else {
+      send(netraExport(logs));
     }
+  }
 
-    return buffer.toString();
+  void _clear(BuildContext context) {
+    final instance = widget.instance;
+    final removed = instance.logs.value;
+    if (removed.isEmpty) return;
+    instance.clear();
+    netraMessage(
+      context,
+      instance.strings.cleared,
+      action: SnackBarAction(
+        label: instance.strings.undo,
+        onPressed: () => instance.logs.restore(removed),
+      ),
+    );
+  }
+}
+
+enum _Filter {
+  all,
+  problems,
+  network(NetraType.network),
+  logs(NetraType.plain),
+  storage(NetraType.database),
+  navigation(NetraType.navigation);
+
+  const _Filter([this.type]);
+
+  final NetraType? type;
+
+  bool matches(NetraEntry entry) => switch (this) {
+        all => true,
+        problems => entry.isProblem,
+        _ => entry.type == type,
+      };
+
+  /// Null for [all], where a number says little.
+  int? count(NetraLogs logs) => switch (this) {
+        all => null,
+        problems => logs.problems,
+        _ => logs.count(type!),
+      };
+
+  String label(NetraStrings strings) => switch (this) {
+        all => strings.all,
+        problems => strings.problems,
+        network => strings.network,
+        logs => strings.logs,
+        storage => strings.storage,
+        navigation => strings.navigation,
+      };
+
+  (String, String) empty(NetraStrings strings) => switch (this) {
+        all => (strings.emptyTitle, strings.emptyBody),
+        problems => (strings.noProblemsTitle, strings.noProblemsBody),
+        network => (strings.noNetworkTitle, strings.noNetworkBody),
+        logs => (strings.noLogsTitle, strings.noLogsBody),
+        storage => (strings.noStorageTitle, strings.noStorageBody),
+        navigation => (strings.noNavigationTitle, strings.noNavigationBody),
+      };
+}
+
+class _EntryList extends StatefulWidget {
+  const _EntryList({
+    Key? key,
+    required this.instance,
+    required this.search,
+    required this.filter,
+  }) : super(key: key);
+
+  final Netra instance;
+  final TextEditingController search;
+  final ValueNotifier<_Filter> filter;
+
+  @override
+  State<_EntryList> createState() => _EntryListState();
+}
+
+class _EntryListState extends State<_EntryList> {
+  final _scroll = ScrollController();
+
+  /// Built rows, forgotten together with their entries.
+  final _rows = Expando<Widget>();
+
+  List<NetraEntry> _shown = const [];
+
+  /// The newest entry of all when [_shown] was made.
+  NetraEntry? _newest;
+
+  /// How many matching entries came after that. They wait while someone reads
+  /// further down, so the list does not move under their finger.
+  int _waiting = 0;
+
+  String _text = '';
+
+  NetraLogs get _logs => widget.instance.logs;
+  bool get _isAtTop => !_scroll.hasClients || _scroll.offset < 8;
+
+  @override
+  void initState() {
+    super.initState();
+    _logs.addListener(_onLogs);
+    widget.search.addListener(_onSearch);
+    widget.filter.addListener(_startOver);
+    _scroll.addListener(_onScroll);
+    _update();
+  }
+
+  @override
+  void dispose() {
+    _logs.removeListener(_onLogs);
+    widget.search.removeListener(_onSearch);
+    widget.filter.removeListener(_startOver);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  bool _matches(NetraEntry entry) =>
+      widget.filter.value.matches(entry) &&
+      // Preparing search text is costly, so only do it for an actual search.
+      (_text.isEmpty || entry.searchText.contains(_text));
+
+  void _update() {
+    final all = _logs.value;
+    _newest = all.isEmpty ? null : all.first;
+    _waiting = 0;
+    _shown = _text.isEmpty && widget.filter.value == _Filter.all
+        ? all
+        : all.where(_matches).toList();
+  }
+
+  void _onLogs() {
+    final waiting = _isAtTop ? null : _countWaiting();
+    if (waiting == null) {
+      setState(_update);
+    } else if (waiting != _waiting) {
+      setState(() => _waiting = waiting);
+    }
+  }
+
+  /// Null when what is shown is gone, such as after clearing.
+  int? _countWaiting() {
+    var count = 0;
+    for (final entry in _logs.value) {
+      if (identical(entry, _newest)) return count;
+      if (_matches(entry)) count++;
+    }
+    return null;
+  }
+
+  void _onScroll() {
+    if (_waiting > 0 && _isAtTop) setState(_update);
+  }
+
+  void _onSearch() {
+    final text = widget.search.text.trim().toLowerCase();
+    // Moving the cursor also ends up here.
+    if (text == _text) return;
+    _text = text;
+    _startOver();
+  }
+
+  void _startOver() {
+    setState(_update);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   @override
   Widget build(BuildContext context) {
-    return NetraThemeWrapper(
-      child: DefaultTabController(
-        length: widget.instance.customTab != null ? 6 : 5,
-        child: Scaffold(
-          body: NestedScrollView(
-            headerSliverBuilder: (context, innerBoxIsScrolled) {
-              return [
-                ListenableBuilder(
-                  listenable: widget.instance.logs,
-                  builder: (context, _) {
-                    final logs = widget.instance.logs;
-                    return SliverAppBar(
-                      floating: true,
-                      snap: true,
-                      leading: BackButton(
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                        },
-                      ),
-                      actions: [
-                        ValueListenableBuilder<bool>(
-                          valueListenable: widget.instance.button.isVisible,
-                          builder: (context, isVisible, _) {
-                            return IconButton(
-                              onPressed: () {
-                                if (isVisible) {
-                                  widget.instance.button.hide();
-                                } else {
-                                  widget.instance.button.show(context);
-                                }
-                              },
-                              icon: Icon(
-                                isVisible
-                                    ? Icons.visibility_off_rounded
-                                    : Icons.visibility_rounded,
-                              ),
-                              tooltip: isVisible
-                                  ? 'Remove Floating Button'
-                                  : 'Show Floating Button',
-                            );
-                          },
-                        ),
-                        if (widget.instance.onExport != null)
-                          IconButton(
-                            onPressed: () => _exportAllLogs(),
-                            icon: const Icon(Icons.share_rounded),
-                            tooltip: 'Export All Logs',
-                          ),
-                        IconButton(
-                          onPressed: () {
-                            widget.instance.clear();
-                          },
-                          icon: const Icon(Icons.delete_forever_rounded),
-                          tooltip: 'Clear All Logs',
-                        ),
-                        if (widget.instance.password != null &&
-                            !widget.instance.ignorePassword)
-                          IconButton(
-                            onPressed: () {
-                              widget.instance.lock();
-                              Navigator.of(context).pop();
-                            },
-                            icon: const Icon(Icons.lock_rounded),
-                            tooltip: 'Lock Console',
-                          ),
-                        const SizedBox(width: 12),
-                      ],
-                      bottom: TabBar(
-                        isScrollable: true,
-                        tabAlignment: TabAlignment.center,
-                        labelPadding:
-                            const EdgeInsets.symmetric(horizontal: 12.0),
-                        indicatorSize: TabBarIndicatorSize.tab,
-                        tabs: [
-                          Tab(
-                            icon: const Icon(Icons.list_alt_rounded),
-                            text: 'All (${logs.length})',
-                          ),
-                          Tab(
-                            icon: const Icon(Icons.bug_report_rounded),
-                            text: 'Logging (${logs.count(NetraType.plain)})',
-                          ),
-                          Tab(
-                            icon: const Icon(Icons.public),
-                            text: 'Network (${logs.count(NetraType.network)})',
-                          ),
-                          Tab(
-                            icon: const Icon(Icons.save_as_rounded),
-                            text:
-                                'Database (${logs.count(NetraType.database)})',
-                          ),
-                          Tab(
-                            icon: const Icon(Icons.navigation_rounded),
-                            text:
-                                'Navigation (${logs.count(NetraType.navigation)})',
-                          ),
-                          if (widget.instance.customTab != null)
-                            const Tab(
-                              icon: Icon(Icons.extension_rounded),
-                              text: 'Custom',
-                            ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ];
+    if (_shown.isEmpty) return _empty(context);
+
+    return Stack(
+      children: [
+        Scrollbar(
+          controller: _scroll,
+          child: ListView.builder(
+            controller: _scroll,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            itemCount: _shown.length,
+            // Keeps a row's state when others arrive above it.
+            findChildIndexCallback: (key) {
+              final index =
+                  _shown.indexOf((key as ObjectKey).value! as NetraEntry);
+              return index < 0 ? null : index;
             },
-            body: TabBarView(
-              children: [
-                _List<NetraEntry>(
-                  instance: widget.instance,
-                  controller: _controller,
+            itemBuilder: (_, index) {
+              final entry = _shown[index];
+              // The same widget again lets Flutter skip a row that has not
+              // changed.
+              return _rows[entry] ??= NetraEntryTile(
+                entry,
+                key: ObjectKey(entry),
+                instance: widget.instance,
+              );
+            },
+          ),
+        ),
+        if (_waiting > 0)
+          Positioned(
+            top: 8,
+            left: 16,
+            right: 16,
+            child: Center(
+              child: FilledButton.icon(
+                onPressed: _startOver,
+                style: FilledButton.styleFrom(
+                  minimumSize: netraButtonSize,
+                  elevation: 3,
                 ),
-                _List<PlainNetraEntry>(
-                  instance: widget.instance,
-                  controller: _controller,
-                ),
-                _List<NetworkNetraEntry>(
-                  instance: widget.instance,
-                  controller: _controller,
-                ),
-                _List<DatabaseNetraEntry>(
-                  instance: widget.instance,
-                  controller: _controller,
-                ),
-                _List<NavigatorNetraEntry>(
-                  instance: widget.instance,
-                  controller: _controller,
-                ),
-                if (widget.instance.customTab != null)
-                  widget.instance.customTab!,
-              ],
+                icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                label: Text(widget.instance.strings.newEntries(_waiting)),
+              ),
             ),
+          ),
+      ],
+    );
+  }
+
+  Widget _empty(BuildContext context) {
+    final strings = widget.instance.strings;
+    final theme = Theme.of(context);
+    final isSearch = _text.isNotEmpty;
+    final (title, body) = isSearch
+        ? (strings.noMatchTitle, strings.noMatchBody(widget.search.text.trim()))
+        : widget.filter.value.empty(strings);
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: Column(
+            children: [
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                body,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium!
+                    .copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+              if (isSearch) ...[
+                const SizedBox(height: 16),
+                TextButton(
+                  onPressed: widget.search.clear,
+                  style: TextButton.styleFrom(minimumSize: netraButtonSize),
+                  child: Text(strings.clearSearch),
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -227,98 +393,186 @@ class _NetraDashboardScreenState extends State<NetraDashboardScreen> {
   }
 }
 
-class _List<T extends NetraEntry> extends StatefulWidget {
-  const _List({
+class _Controls extends StatelessWidget {
+  const _Controls({
     Key? key,
     required this.instance,
-    required this.controller,
+    required this.search,
+    required this.filter,
+    required this.showsFilters,
   }) : super(key: key);
 
   final Netra instance;
-  final TextEditingController controller;
+  final TextEditingController search;
+  final ValueNotifier<_Filter> filter;
+  final bool showsFilters;
 
   @override
-  State<_List<T>> createState() => _ListState<T>();
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final strings = instance.strings;
+
+    return Material(
+      color: colors.surface,
+      shape: Border(top: BorderSide(color: colors.outlineVariant)),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showsFilters)
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      for (final value in _Filter.values)
+                        Padding(
+                          padding: EdgeInsetsDirectional.only(
+                            end: value == _Filter.values.last ? 0 : 8,
+                          ),
+                          child: _FilterChip(
+                            value: value,
+                            instance: instance,
+                            filter: filter,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              if (showsFilters) const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    Expanded(child: _searchField(strings)),
+                    if (instance.tools.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      NetraMenuButton(
+                        icon: Icons.handyman_outlined,
+                        tooltip: strings.tools,
+                        // Large text needs the room for the search field.
+                        label: MediaQuery.textScalerOf(context).scale(14) > 21
+                            ? null
+                            : strings.tools,
+                        items: () => [
+                          for (final tool in instance.tools)
+                            NetraMenuItem(
+                              tool.icon,
+                              tool.label,
+                              () => _openTool(context, tool),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _searchField(NetraStrings strings) => ValueListenableBuilder(
+        valueListenable: search,
+        builder: (_, value, __) => TextField(
+          controller: search,
+          autocorrect: false,
+          enableSuggestions: false,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: strings.search,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: value.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: strings.clearSearch,
+                    onPressed: search.clear,
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+          ),
+        ),
+      );
+
+  void _openTool(BuildContext context, NetraTool tool) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: '/netra_tool'),
+        builder: (_) => NetraShell(
+          instance: instance,
+          builder: (context) => Scaffold(
+            appBar: AppBar(
+              leading: const BackButton(),
+              title: Text(tool.label),
+            ),
+            body: Builder(builder: tool.builder),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _ListState<T extends NetraEntry> extends State<_List<T>> {
-  /// Built rows, forgotten together with their entries.
-  final _rows = Expando<Widget>();
+/// Follows its own number, so a new entry redraws only the chips it changes.
+class _FilterChip extends StatefulWidget {
+  const _FilterChip({
+    Key? key,
+    required this.value,
+    required this.instance,
+    required this.filter,
+  }) : super(key: key);
 
-  List<NetraEntry> _visibleEntries() {
-    final all = widget.instance.logs.value;
-    final search = widget.controller.text.trim().toLowerCase();
-    // Preparing search text is costly, so only do it for an actual search.
-    if (search.isEmpty) {
-      return T == NetraEntry ? all : all.whereType<T>().toList();
-    }
-    return [
-      for (final entry in all)
-        if (entry is T && entry.searchText.contains(search)) entry,
-    ];
+  final _Filter value;
+  final Netra instance;
+  final ValueNotifier<_Filter> filter;
+
+  @override
+  State<_FilterChip> createState() => _FilterChipState();
+}
+
+class _FilterChipState extends State<_FilterChip> {
+  late int? _count = widget.value.count(widget.instance.logs);
+  late bool _isSelected = widget.filter.value == widget.value;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.instance.logs.addListener(_update);
+    widget.filter.addListener(_update);
+  }
+
+  @override
+  void dispose() {
+    widget.instance.logs.removeListener(_update);
+    widget.filter.removeListener(_update);
+    super.dispose();
+  }
+
+  void _update() {
+    final count = widget.value.count(widget.instance.logs);
+    final isSelected = widget.filter.value == widget.value;
+    if (count == _count && isSelected == _isSelected) return;
+    setState(() {
+      _count = count;
+      _isSelected = isSelected;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([widget.instance.logs, widget.controller]),
-      builder: (_, __) {
-        final filtered = _visibleEntries();
-
-        return CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.only(
-                  top: 16,
-                  left: 16,
-                  right: 16,
-                  bottom: 8,
-                ),
-                child: TextField(
-                  controller: widget.controller,
-                  decoration: InputDecoration(
-                    hintText: 'Search',
-                    filled: true,
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.clear),
-                      onPressed: widget.controller.clear,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.only(bottom: 32, top: 8),
-              sliver: SliverList.builder(
-                itemCount: filtered.length,
-                // Keeps an opened entry open when new ones arrive above it.
-                findChildIndexCallback: (key) {
-                  final index = filtered.indexOf(
-                    (key as ObjectKey).value! as NetraEntry,
-                  );
-                  return index < 0 ? null : index;
-                },
-                itemBuilder: (context, index) {
-                  final entry = filtered[index];
-
-                  // The same widget again lets Flutter skip a row that has not
-                  // changed.
-                  return _rows[entry] ??= Column(
-                    key: ObjectKey(entry),
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      NetraEntryItem(entry, instance: widget.instance),
-                      const Divider(height: 0.0),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ],
-        );
-      },
+    final label = widget.value.label(widget.instance.strings);
+    final count = _count ?? 0;
+    return ChoiceChip(
+      showCheckmark: false,
+      label: Text(count == 0 ? label : '$label $count'),
+      selected: _isSelected,
+      onSelected: (_) => widget.filter.value = widget.value,
     );
   }
 }

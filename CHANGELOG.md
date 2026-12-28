@@ -1,3 +1,30 @@
+# 0.3.0
+
+**Changed**
+
+* The console is one list, newest first, with filters, search and tools at the bottom. It replaces the tabs.
+* It uses the app's theme, in light and dark. Pass `theme` for another one.
+* Tapping an entry opens it, and a long press copies it.
+* The list stays still while you read further down, and tells you how many new entries wait.
+* `customTab` is deprecated. Use `tools`.
+* A stack trace is kept in `PlainNetraEntry.stackTrace`, no longer inside `message`.
+
+**Added**
+
+* `NetraStrings` to translate every text in the console.
+* `NetraLevel` for messages, and a "Problems" filter for warnings, errors and failed requests.
+* The floating button can be hidden from the console and stays hidden. `button.isHidden` lets the app save that choice, and `floatingButton: false` turns the button off.
+* Clearing the console can be undone.
+
+**Faster**
+
+* An open console redraws in less than half the time, and long bodies are laid out only as you scroll.
+
+**Fixed**
+
+* The floating button did not show when attached with a navigator key's context.
+* The console also opens in apps without Material.
+
 # 0.2.0
 
 **Breaking**

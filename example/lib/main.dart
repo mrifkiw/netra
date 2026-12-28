@@ -9,7 +9,13 @@ final Netra netra = Netra(
   onShare: Share.share,
   onExport: Share.share,
   password: '1234',
-  customTab: const MyCustomTab(),
+  tools: [
+    NetraTool(
+      label: 'Environment',
+      icon: Icons.settings_outlined,
+      builder: (_) => const EnvironmentTool(),
+    ),
+  ],
   onRocketDoubleTapped: (context) {
     showDialog(
       context: context,
@@ -58,10 +64,14 @@ class App extends StatelessWidget {
     return MaterialApp(
       title: 'Netra Example',
       debugShowCheckedModeBanner: false,
-      themeMode: ThemeMode.dark,
       theme: ThemeData(
         useMaterial3: true,
         colorSchemeSeed: Colors.blueGrey.shade900,
+      ),
+      darkTheme: ThemeData(
+        useMaterial3: true,
+        colorSchemeSeed: Colors.blueGrey.shade900,
+        brightness: Brightness.dark,
       ),
       navigatorObservers: [
         NetraNavigatorObserver(netra),
@@ -118,7 +128,7 @@ class HomePageState extends State<HomePage> {
               netra: netra,
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.blueGrey.shade50,
+                  color: Theme.of(context).colorScheme.secondaryContainer,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const ListTile(
@@ -272,6 +282,14 @@ class HomePageState extends State<HomePage> {
                   label: const Text('Plain log'),
                   icon: const Icon(Icons.print_outlined),
                 ),
+                FilledButton.tonalIcon(
+                  onPressed: () {
+                    netra.log('Storage is almost full',
+                        level: NetraLevel.warning);
+                  },
+                  label: const Text('Warning'),
+                  icon: const Icon(Icons.warning_amber_rounded),
+                ),
               ],
             ),
           ],
@@ -281,14 +299,14 @@ class HomePageState extends State<HomePage> {
   }
 }
 
-class MyCustomTab extends StatefulWidget {
-  const MyCustomTab({super.key});
+class EnvironmentTool extends StatefulWidget {
+  const EnvironmentTool({super.key});
 
   @override
-  State<MyCustomTab> createState() => _MyCustomTabState();
+  State<EnvironmentTool> createState() => _EnvironmentToolState();
 }
 
-class _MyCustomTabState extends State<MyCustomTab> {
+class _EnvironmentToolState extends State<EnvironmentTool> {
   Environment _environment = environment;
 
   @override

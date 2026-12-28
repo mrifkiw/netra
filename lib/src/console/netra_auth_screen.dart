@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_dashboard_screen.dart';
-import 'package:netra/src/console/netra_theme_wrapper.dart';
+import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/netra.dart';
 
 /// Asks for the password when there is one, then shows the console.
@@ -18,6 +18,9 @@ class NetraAuthScreen extends StatefulWidget {
 
 class _NetraAuthScreenState extends State<NetraAuthScreen> {
   final TextEditingController _controller = TextEditingController();
+  final FocusNode _focus = FocusNode();
+  bool _isObscured = true;
+  bool _isWrong = false;
 
   @override
   void initState() {
@@ -28,52 +31,91 @@ class _NetraAuthScreenState extends State<NetraAuthScreen> {
   @override
   void dispose() {
     _controller.dispose();
+    _focus.dispose();
     widget.instance.button.setConsoleOpen(false);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.instance.isLocked) return NetraDashboardScreen(widget.instance);
+    final instance = widget.instance;
+    if (!instance.isLocked) return NetraDashboardScreen(instance);
+    final strings = instance.strings;
 
-    return NetraThemeWrapper(
-      child: Scaffold(
+    return NetraShell(
+      instance: instance,
+      builder: (context) => Scaffold(
         appBar: AppBar(leading: const BackButton()),
-        body: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: TextField(
-            autofocus: true,
-            obscureText: true,
-            controller: _controller,
-            onSubmitted: (_) => _onSubmit(),
-            decoration: const InputDecoration(
-              filled: true,
-              labelText: 'Password',
-              contentPadding: EdgeInsets.symmetric(
-                horizontal: 12.0,
-                vertical: 8.0,
+        body: SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: ListView(
+                padding: const EdgeInsets.all(24),
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      strings.passwordTitle,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  TextField(
+                    controller: _controller,
+                    focusNode: _focus,
+                    autofocus: true,
+                    obscureText: _isObscured,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textInputAction: TextInputAction.go,
+                    onChanged: (_) {
+                      if (_isWrong) setState(() => _isWrong = false);
+                    },
+                    onSubmitted: (_) => _submit(),
+                    decoration: InputDecoration(
+                      labelText: strings.password,
+                      errorText: _isWrong ? strings.wrongPassword : null,
+                      suffixIcon: IconButton(
+                        tooltip: _isObscured
+                            ? strings.showPassword
+                            : strings.hidePassword,
+                        onPressed: () =>
+                            setState(() => _isObscured = !_isObscured),
+                        icon: Icon(
+                          _isObscured
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  FilledButton(
+                    onPressed: _submit,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 52),
+                    ),
+                    child: Text(strings.unlock),
+                  ),
+                ],
               ),
-              border: UnderlineInputBorder(),
-              floatingLabelBehavior: FloatingLabelBehavior.auto,
             ),
           ),
-        ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-        floatingActionButton: FloatingActionButton.large(
-          onPressed: _onSubmit,
-          child: const Icon(Icons.login),
         ),
       ),
     );
   }
 
-  void _onSubmit() {
-    if (widget.instance.unlock(_controller.text)) {
-      setState(() {});
-    } else {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text('Wrong password')),
-      );
-    }
+  void _submit() {
+    final isRight = widget.instance.unlock(_controller.text);
+    setState(() => _isWrong = !isRight);
+    if (isRight) return;
+    _controller.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _controller.text.length,
+    );
+    _focus.requestFocus();
   }
 }

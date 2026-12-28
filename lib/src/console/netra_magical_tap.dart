@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:netra/netra.dart';
 
-/// A widget that detects taps and shows the [Netra] widget when the user
+/// Shows the floating button after ten taps on [child], or opens the console
+/// when the app has no floating button.
 class NetraMagicalTap extends StatefulWidget {
   /// The widget below this widget in the tree.
   final Widget child;
@@ -47,7 +48,11 @@ class _NetraMagicalTapState extends State<NetraMagicalTap> {
 
         if (_count == 10) {
           _count = 0;
-          widget.netra.button.show(context);
+          if (widget.netra.floatingButton) {
+            widget.netra.button.reveal(context);
+          } else {
+            widget.netra.openConsole(context);
+          }
         }
       },
       child: widget.child,

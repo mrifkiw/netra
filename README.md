@@ -2,10 +2,11 @@
 
 In-app debug console and logger for Flutter apps.
 
-Netra (Sanskrit for "eye") is a fork of [Logarte](https://github.com/kamranbekirovyz/logarte) by Kamran Bekirov. The screenshots below are from the original project.
+Netra (Sanskrit for "eye") is a fork of [Logarte](https://github.com/kamranbekirovyz/logarte) by Kamran Bekirov.
 
 ## 📦 Features
-- 🚀 **In-app console**: Monitor your app inside your app
+- 🚀 **In-app console**: One list of everything that happens, with filters and search near your thumb
+- 🎨 **Fits your app**: Uses your app's colours, font and light or dark mode
 - 🔒 **Access control**: Optional password protection
 - 🙈 **Redaction**: Passwords and tokens are hidden before anything is stored
 - 📡 **Network inspector**: Track API calls and responses
@@ -66,6 +67,19 @@ final Netra netra = Netra(
 );
 ```
 
+### Look and texts
+
+The console uses your app's theme. To give it another theme, or to translate it:
+
+```dart
+final Netra netra = Netra(
+  theme: (context) => ThemeData.dark(),
+  strings: const NetraStrings(title: 'Konsol', search: 'Cari'),
+);
+```
+
+Success and warning colours come from `NetraColors`. Add your own to `ThemeData.extensions` to replace them.
+
 ### Enable the debug console
 
 #### In debug mode
@@ -86,13 +100,28 @@ void initState() {
 
 This will attach the floating button when in debug mode.
 
+#### Hide the floating button
+
+Choose "Hide floating button" in the console's menu. It then stays hidden, even when `attach` runs again, until you show it from the same menu or with ten taps on a `NetraMagicalTap`.
+
+Netra adds no storage package, so the choice lasts until the app restarts. To keep it longer, save it yourself:
+
+```dart
+netra.button.isHidden.value = prefs.getBool('hide_netra') ?? false;
+netra.button.isHidden.addListener(() {
+  prefs.setBool('hide_netra', netra.button.isHidden.value);
+});
+```
+
+To never have the button, use `Netra(floatingButton: false)`.
+
 #### Without the floating button
 
 There are two other ways to open the console. Set a password if anyone outside your team can reach it: Netra hides common secrets, but logs can still contain personal data.
 
 ##### Hidden gesture trigger
 
-`NetraMagicalTap` is a widget that attaches the floating button to the UI when tapped 10 times. Wrap any non-tappable widget, keep it secret, and make sure you've set a password while initializing.
+`NetraMagicalTap` is a widget that attaches the floating button to the UI when tapped 10 times, or opens the console if you turned the button off. Wrap any non-tappable widget, keep it secret, and make sure you've set a password while initializing.
 
 ```dart
 NetraMagicalTap(
@@ -170,6 +199,13 @@ netra.log('Button clicked');
 
 This will log messages in both your IDE's debug console and the in-app netra console.
 
+Give a message a level, or a stack trace, which makes it an error. Warnings, errors and failed requests are listed together under "Problems".
+
+```dart
+netra.log('Storage is almost full', level: NetraLevel.warning);
+netra.log(error, stackTrace: stackTrace);
+```
+
 ### Track navigation
 
 ```dart
@@ -188,17 +224,19 @@ netra.database(
 );
 ```
 
-### Add custom debug tab
+### Add your own tools
 
-While initializing, you can pass a custom tab widget to the `Netra` instance. This tab will be shown in the console.
-
-This is useful when you want to add a custom tab to the console, for example, to change the environment, copy device's FCM token, clear local cache, etc.
+Add screens of your own, for example to change the environment, copy the device's FCM token or clear the local cache. They open from the Tools button in the console.
 
 ```dart
 final Netra netra = Netra(
-  ...
-  customTab: const MyCustomTab(),
-  ...
+  tools: [
+    NetraTool(
+      label: 'Environment',
+      icon: Icons.settings_outlined,
+      builder: (context) => const EnvironmentTool(),
+    ),
+  ],
 );
 ```
 
