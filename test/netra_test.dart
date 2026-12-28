@@ -552,6 +552,26 @@ void main() {
       expect(Theme.of(context).scaffoldBackgroundColor, Colors.pink);
     });
 
+    testWidgets('a menu opens at its button when the keyboard closes',
+        (tester) async {
+      final netra = build()..inspect('user', () => 1);
+      await tester.pumpWidget(MaterialApp(home: NetraDashboardScreen(netra)));
+      final rest = tester.getRect(find.text('Tools'));
+      await tester.tap(find.byType(TextField));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.text('Tools')).top, lessThan(rest.top));
+
+      await tester.tap(find.text('Tools'));
+      await tester.pump();
+      expect(find.text('Live values'), findsNothing);
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      final menu = tester.getRect(find.text('Live values'));
+      expect(tester.getRect(find.text('Tools')), rest);
+      expect((menu.center.dy - rest.center.dy).abs(), lessThan(100));
+    });
+
     testWidgets('has its own look, or the theme of the app', (tester) async {
       Future<ThemeData> open(ThemeData app, Netra netra) async {
         await tester.pumpWidget(MaterialApp(

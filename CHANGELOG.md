@@ -11,6 +11,10 @@
 * On tablets and other wide windows, the list and the details stand side by side, also for live values.
 * Small movements show what changed, such as a new entry or a copied text. They are off with reduced motion.
 
+**Fixed**
+
+* A menu opened away from its button when the keyboard was up.
+
 # 0.4.0
 
 **Added**

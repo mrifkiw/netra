@@ -173,10 +173,27 @@ class NetraMenuButton extends StatelessWidget {
           ),
         );
 
+  /// The menu closes the keyboard, which would move the button away from it.
+  static Future<void> _closeKeyboard(BuildContext context) async {
+    final view = View.of(context);
+    if (view.viewInsets.bottom == 0) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    // At most about half a second, for a keyboard that stays.
+    for (var i = 0; i < 30 && view.viewInsets.bottom > 0; i++) {
+      WidgetsBinding.instance.scheduleFrame();
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    // The layout follows one frame later.
+    WidgetsBinding.instance.scheduleFrame();
+    await WidgetsBinding.instance.endOfFrame;
+  }
+
   Future<void> _open(BuildContext context) async {
-    final box = context.findRenderObject()! as RenderBox;
     final overlay =
         Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+    await _closeKeyboard(context);
+    if (!context.mounted) return;
+    final box = context.findRenderObject()! as RenderBox;
     final chosen = await showMenu<NetraMenuItem>(
       context: context,
       routeSettings: const RouteSettings(name: '/netra_menu'),
