@@ -44,6 +44,8 @@ class NetraStrings {
         'Add NetraNavigatorObserver to your app to see them here.',
     this.noMatchTitle = 'No matches',
     this.noMatchBody = _noMatchBody,
+    this.noEntryChosen = 'Choose an entry to see its details',
+    this.noValueChosen = 'Choose a value to read it',
     this.passwordTitle = 'Console locked',
     this.password = 'Password',
     this.showPassword = 'Show password',
@@ -121,6 +123,9 @@ class NetraStrings {
   final String noNavigationBody;
   final String noMatchTitle;
   final String Function(String search) noMatchBody;
+
+  final String noEntryChosen;
+  final String noValueChosen;
 
   final String passwordTitle;
   final String password;

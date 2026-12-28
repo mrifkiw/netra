@@ -42,49 +42,49 @@ class NetraSection {
     final body = theme.textTheme.bodyMedium!;
     final switchLabel = showsText ? strings.viewAsTree : strings.viewAsText;
 
+    final header = Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(title, style: theme.textTheme.titleSmall),
+          ),
+        ),
+        if (tree != null)
+          // Large text needs the room for the title.
+          if (netraIsLargeText(context))
+            IconButton(
+              tooltip: switchLabel,
+              onPressed: onSwitch,
+              icon: Icon(
+                showsText ? Icons.account_tree_outlined : Icons.notes_rounded,
+              ),
+            )
+          else
+            TextButton(
+              onPressed: onSwitch,
+              style: TextButton.styleFrom(
+                minimumSize: netraButtonSize,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              child: Text(switchLabel),
+            ),
+        if (text == null)
+          const SizedBox(height: 48)
+        else
+          IconButton(
+            tooltip: '${strings.copy}: $title',
+            onPressed: () => netraCopy(context, instance, text!),
+            icon: const Icon(Icons.copy_rounded, size: 18),
+          ),
+      ],
+    );
+
     return [
       SliverToBoxAdapter(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 4, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(title, style: theme.textTheme.titleSmall),
-                ),
-              ),
-              if (tree != null)
-                // Large text needs the room for the title.
-                if (netraIsLargeText(context))
-                  IconButton(
-                    tooltip: switchLabel,
-                    onPressed: onSwitch,
-                    icon: Icon(
-                      showsText
-                          ? Icons.account_tree_outlined
-                          : Icons.notes_rounded,
-                    ),
-                  )
-                else
-                  TextButton(
-                    onPressed: onSwitch,
-                    style: TextButton.styleFrom(
-                      minimumSize: netraButtonSize,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                    ),
-                    child: Text(switchLabel),
-                  ),
-              if (text == null)
-                const SizedBox(height: 48)
-              else
-                IconButton(
-                  tooltip: '${strings.copy}: $title',
-                  onPressed: () => netraCopy(context, instance, text!),
-                  icon: const Icon(Icons.copy_rounded, size: 18),
-                ),
-            ],
-          ),
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 20, 4, 0),
+          child: isCode ? header : netraReadable(header),
         ),
       ),
       if (tree != null && !showsText)
@@ -101,15 +101,18 @@ class NetraSection {
                 )
               : SliverList.builder(
                   itemCount: _parts.length,
-                  itemBuilder: (_, index) => Text(
-                    _parts[index],
-                    style: (isCode
-                            ? netraCode(theme)
-                            : body.copyWith(height: 1.45))
-                        .copyWith(
-                      color: isError ? colors.error : colors.onSurface,
-                    ),
-                  ),
+                  itemBuilder: (_, index) {
+                    final part = Text(
+                      _parts[index],
+                      style: (isCode
+                              ? netraCode(theme)
+                              : body.copyWith(height: 1.45))
+                          .copyWith(
+                        color: isError ? colors.error : colors.onSurface,
+                      ),
+                    );
+                    return isCode ? part : netraReadable(part);
+                  },
                 ),
         ),
     ];

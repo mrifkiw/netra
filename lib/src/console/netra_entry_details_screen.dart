@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_colors.dart';
+import 'package:netra/src/console/netra_panes.dart';
 import 'package:netra/src/console/netra_section.dart';
 import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/extensions/entry_extensions.dart';
@@ -9,16 +10,21 @@ import 'package:netra/src/models/netra_level.dart';
 import 'package:netra/src/models/netra_network_capture.dart';
 import 'package:netra/src/netra.dart';
 
-/// Everything that is kept of one entry.
+/// Everything that is kept of one entry. Give it a key of its entry where the
+/// entry can change, as it prepares its sections once.
 class NetraEntryDetailsScreen extends StatefulWidget {
   const NetraEntryDetailsScreen(
     this.entry, {
     Key? key,
     required this.instance,
+    this.isPane = false,
   }) : super(key: key);
 
   final NetraEntry entry;
   final Netra instance;
+
+  /// Whether it stands beside the list instead of being a page.
+  final bool isPane;
 
   @override
   State<NetraEntryDetailsScreen> createState() =>
@@ -54,72 +60,67 @@ class _NetraEntryDetailsScreenState extends State<NetraEntryDetailsScreen> {
     final strings = instance.strings;
     final entry = _entry;
 
-    return NetraShell(
+    return NetraDetailsFrame(
       instance: instance,
-      builder: (context) => Scaffold(
-        appBar: AppBar(
-          leading: const BackButton(),
-          title: Text(_title()),
-          actions: [
-            IconButton(
-              tooltip: strings.copyAll,
-              onPressed: () => netraCopy(context, instance, '$entry'),
-              icon: const Icon(Icons.copy_rounded),
-            ),
-            if (_isFullRequest || instance.onShare != null)
-              NetraMenuButton(
-                tooltip: strings.more,
-                items: () => [
-                  if (_isFullRequest)
-                    NetraMenuItem(
-                      Icons.terminal_rounded,
-                      strings.copyCurl,
-                      () => netraCopy(
-                        context,
-                        instance,
-                        (entry as NetworkNetraEntry).toCurlCommand(),
-                      ),
-                    ),
-                  if (instance.onShare != null)
-                    NetraMenuItem(
-                      Icons.share_rounded,
-                      strings.share,
-                      () => instance.onShare!('$entry'),
-                    ),
-                ],
-              ),
-          ],
+      isPane: widget.isPane,
+      title: Text(_title()),
+      actions: (context) => [
+        IconButton(
+          tooltip: strings.copyAll,
+          onPressed: () => netraCopy(context, instance, '$entry'),
+          icon: const Icon(Icons.copy_rounded),
         ),
-        body: SafeArea(
-          top: false,
-          bottom: false,
-          child: SelectionArea(
-            child: CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(child: _facts(context)),
-                for (final section in _sections) ..._slivers(context, section),
-                if (_isFullRequest) ...[
-                  SliverToBoxAdapter(child: _sideSwitch()),
-                  for (final section in _showsRequest ? _request : _response)
-                    ..._slivers(context, section),
-                ],
-                if (entry is NetworkNetraEntry && !_isFullRequest)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-                      child: Text(
-                        strings.notCaptured,
-                        style: _muted(context),
-                      ),
-                    ),
-                  ),
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: 32 + MediaQuery.paddingOf(context).bottom,
+        if (_isFullRequest || instance.onShare != null)
+          NetraMenuButton(
+            tooltip: strings.more,
+            items: () => [
+              if (_isFullRequest)
+                NetraMenuItem(
+                  Icons.terminal_rounded,
+                  strings.copyCurl,
+                  () => netraCopy(
+                    context,
+                    instance,
+                    (entry as NetworkNetraEntry).toCurlCommand(),
                   ),
                 ),
+              if (instance.onShare != null)
+                NetraMenuItem(
+                  Icons.share_rounded,
+                  strings.share,
+                  () => instance.onShare!('$entry'),
+                ),
+            ],
+          ),
+      ],
+      body: (context) => SafeArea(
+        top: false,
+        bottom: false,
+        child: SelectionArea(
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(child: netraReadable(_facts(context))),
+              for (final section in _sections) ..._slivers(context, section),
+              if (_isFullRequest) ...[
+                SliverToBoxAdapter(child: netraReadable(_sideSwitch())),
+                for (final section in _showsRequest ? _request : _response)
+                  ..._slivers(context, section),
               ],
-            ),
+              if (entry is NetworkNetraEntry && !_isFullRequest)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+                    child: netraReadable(
+                      Text(strings.notCaptured, style: _muted(context)),
+                    ),
+                  ),
+                ),
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 32 + MediaQuery.paddingOf(context).bottom,
+                ),
+              ),
+            ],
           ),
         ),
       ),

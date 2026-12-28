@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netra/netra.dart';
+import 'package:netra/src/console/netra_entry_details_screen.dart';
 import 'package:netra/src/console/netra_theme.dart';
 import 'package:netra/src/extensions/entry_extensions.dart';
 
@@ -58,7 +59,20 @@ class _AppColors extends ThemeExtension<_AppColors> {
   _AppColors lerp(_AppColors? other, double t) => this;
 }
 
+/// The size of the window in every test: a phone, unless it sets another.
+void _resize(Size size) =>
+    TestWidgetsFlutterBinding.instance.platformDispatcher.implicitView!
+      ..devicePixelRatio = 1
+      ..physicalSize = size;
+
 void main() {
+  setUp(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    _resize(const Size(400, 800));
+    addTearDown(TestWidgetsFlutterBinding
+        .instance.platformDispatcher.implicitView!.reset);
+  });
+
   Netra build({
     NetraNetworkCapture capture = NetraNetworkCapture.summary,
     int length = 2500,
@@ -893,6 +907,354 @@ void main() {
         expect(find.text('Live values'), live ? findsOneWidget : findsNothing);
         expect(find.text('Custom'), tab ? findsOneWidget : findsNothing);
       }
+    });
+  });
+
+  group('tablet', () {
+    const tablet = Size(1180, 820);
+    const upright = Size(820, 1180);
+    const phone = Size(400, 800);
+    const noChoice = 'Choose an entry to see its details';
+
+    Future<void> resize(WidgetTester tester, Size size) async {
+      _resize(size);
+      await tester.pumpAndSettle();
+    }
+
+    Future<Netra> open(WidgetTester tester, {Size size = tablet}) async {
+      _resize(size);
+      final netra = build();
+      final context = await pumpApp(tester, observed: netra);
+      netra
+        ..clear()
+        ..log('apple')
+        ..log('banana')
+        ..database(target: 'language', value: {'code': 'en'}, source: 'prefs');
+      netra.openConsole(context);
+      await tester.pumpAndSettle();
+      return netra;
+    }
+
+    Finder details(String text) => find.descendant(
+          of: find.byType(NetraEntryDetailsScreen),
+          matching: find.text(text),
+        );
+
+    testWidgets('has two panes only where both fit', (tester) async {
+      for (final (size, scale, areTwo) in const [
+        (Size(320, 568), 1.0, false),
+        (Size(700, 330), 1.0, false),
+        (Size(844, 390), 1.0, false),
+        (Size(507, 1024), 1.0, false),
+        (Size(744, 1133), 1.0, true),
+        (Size(820, 1180), 1.0, true),
+        (Size(1180, 820), 1.0, true),
+        (Size(820, 1180), 2.0, false),
+      ]) {
+        _resize(size);
+        final netra = build(capture: NetraNetworkCapture.full)
+          ..inspect('user', () => {'id': 1})
+          ..log('A long message ' * 30, source: 'Somewhere');
+        await tester.runAsync(() => send(netra));
+        await tester.pumpWidget(MaterialApp(
+          key: UniqueKey(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: NetraDashboardScreen(netra),
+        ));
+        final reason = '$size at $scale';
+        expect(find.text(noChoice), areTwo ? findsOneWidget : findsNothing,
+            reason: reason);
+        if (areTwo) {
+          expect(tester.getSize(find.byType(ListView)).width,
+              (size.width * .38).clamp(320, 420),
+              reason: reason);
+        }
+
+        await tester.tap(find.text('POST'));
+        await tester.pumpAndSettle();
+        expect(find.text('200 OK'), findsOneWidget, reason: reason);
+        expect(find.byType(NetraDashboardScreen),
+            areTwo ? findsOneWidget : findsNothing,
+            reason: reason);
+        if (!areTwo) {
+          await tester.tap(find.byType(BackButton));
+          await tester.pumpAndSettle();
+        }
+        await openLive(tester, 'user');
+        expect(find.text('id: 1'), findsOneWidget, reason: reason);
+        expect(tester.takeException(), isNull, reason: reason);
+      }
+    });
+
+    testWidgets('a tap shows the details without a page or an entry',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      final netra = await open(tester);
+      await tester.tap(find.text('apple'));
+      await tester.pumpAndSettle();
+      expect(details('apple'), findsOneWidget);
+      expect(find.byType(NetraDashboardScreen), findsOneWidget);
+      expect(netra.logs.length, 3);
+      expect(
+        tester.getSemantics(find.text('apple').first),
+        // ignore: deprecated_member_use
+        containsSemantics(isSelected: true),
+      );
+      expect(
+        tester.getSemantics(find.text('banana')),
+        // ignore: deprecated_member_use
+        containsSemantics(isSelected: false),
+      );
+
+      // Another entry starts over, with its own sections.
+      await tester.tap(find.textContaining('language = '));
+      await tester.pumpAndSettle();
+      expect(details('code: "en"'), findsOneWidget);
+      expect(details('apple'), findsNothing);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('app page'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('choice, search, filter and scroll survive rotation',
+        (tester) async {
+      final netra = await open(tester);
+      for (var i = 0; i < 100; i++) {
+        netra.log('apple $i');
+      }
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'apple');
+      await tester.ensureVisible(find.text('Logs 102'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Logs 102'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('apple 98'));
+      await tester.drag(find.byType(ListView), const Offset(0, -900));
+      await tester.pumpAndSettle();
+      double offset() => tester
+          .state<ScrollableState>(find.descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          ))
+          .position
+          .pixels;
+      final before = offset();
+      expect(before, greaterThan(500));
+
+      void check({required bool areTwo}) {
+        expect(details('apple 98'), areTwo ? findsOneWidget : findsNothing);
+        expect(find.widgetWithText(TextField, 'apple'), findsOneWidget);
+        expect(
+          tester
+              .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Logs 102'))
+              .selected,
+          isTrue,
+        );
+        expect(offset(), before);
+      }
+
+      for (final size in [upright, phone, tablet, phone, upright]) {
+        await resize(tester, size);
+        check(areTwo: size != phone);
+      }
+
+      // The same rows open a page once there is one pane.
+      await resize(tester, phone);
+      await tester.tap(find.textContaining('apple ').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(NetraDashboardScreen), findsNothing);
+      expect(find.byType(NetraEntryDetailsScreen), findsOneWidget);
+    });
+
+    testWidgets('a keyboard, new entries and filters keep the details',
+        (tester) async {
+      final netra = await open(tester);
+      await tester.tap(find.text('apple'));
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 450);
+      await tester.pumpAndSettle();
+      expect(details('apple'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      tester.view.resetViewInsets();
+
+      netra.log('cherry');
+      await tester.pumpAndSettle();
+      expect(find.text('cherry'), findsOneWidget);
+      expect(details('apple'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'cherry');
+      await tester.pumpAndSettle();
+      expect(find.text('apple'), findsOneWidget, reason: 'only the details');
+      expect(details('apple'), findsOneWidget);
+    });
+
+    testWidgets('a dropped entry stays, clearing empties the pane',
+        (tester) async {
+      _resize(tablet);
+      final netra = build(length: 2)
+        ..log('first')
+        ..log('second');
+      await tester.pumpWidget(MaterialApp(home: NetraDashboardScreen(netra)));
+      await tester.tap(find.text('first'));
+      netra
+        ..log('third')
+        ..log('fourth');
+      await tester.pumpAndSettle();
+      expect(find.text('first'), findsOneWidget);
+      expect(details('first'), findsOneWidget);
+
+      await tester.tap(find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byTooltip('More'),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clear all'));
+      await tester.pumpAndSettle();
+      expect(find.text(noChoice), findsOneWidget);
+      expect(find.byType(NetraEntryDetailsScreen), findsNothing);
+      expect(
+        tester
+            .getSize(find
+                .descendant(
+                  of: find.byType(SnackBar),
+                  matching: find.byType(Material),
+                )
+                .first)
+            .width,
+        480,
+      );
+      await tester.pumpAndSettle(const Duration(seconds: 7));
+    });
+
+    testWidgets('a value is read only when chosen, not again by rotation',
+        (tester) async {
+      _resize(tablet);
+      final reads = <String>[];
+      final slow = Completer<Object?>();
+      final netra = build()
+        ..inspect('one', () {
+          reads.add('one');
+          return slow.future;
+        })
+        ..inspect('two', () {
+          reads.add('two');
+          return 'second value';
+        });
+      await tester.pumpWidget(MaterialApp(home: NetraDashboardScreen(netra)));
+      await tester.tap(find.text('Tools'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Live values'));
+      await tester.pumpAndSettle();
+      expect(find.text('Choose a value to read it'), findsOneWidget);
+      expect(reads, isEmpty);
+
+      await tester.tap(find.text('one'));
+      await tester.pump();
+      await tester.tap(find.text('two'));
+      await tester.pumpAndSettle();
+      slow.complete('first value');
+      await tester.pumpAndSettle();
+      expect(find.text('second value'), findsOneWidget);
+      expect(find.text('first value'), findsNothing);
+
+      await resize(tester, phone);
+      expect(find.text('second value'), findsNothing);
+      await resize(tester, upright);
+      expect(find.text('second value'), findsOneWidget);
+      expect(reads, ['one', 'two']);
+
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pumpAndSettle();
+      expect(reads, ['one', 'two', 'two']);
+    });
+
+    testWidgets('focus goes through the list before the details',
+        (tester) async {
+      await open(tester);
+      await tester.tap(find.text('apple'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      bool isInDetails() =>
+          FocusManager.instance.primaryFocus!.context!
+              .findAncestorWidgetOfExactType<NetraEntryDetailsScreen>() !=
+          null;
+      final order = <bool>[];
+      for (var i = 0; i < 40 && !order.contains(true); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        order.add(isInDetails());
+      }
+      expect(order.last, isTrue);
+
+      // Hidden details cannot be focused.
+      await resize(tester, phone);
+      for (var i = 0; i < 40; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(isInDetails(), isFalse);
+      }
+    });
+
+    testWidgets('long facts and messages stay narrow, code does not',
+        (tester) async {
+      _resize(const Size(1600, 1000));
+      final netra = build()
+        ..log('word ' * 200, stackTrace: StackTrace.fromString('at ' * 500));
+      await tester.pumpWidget(MaterialApp(home: NetraDashboardScreen(netra)));
+      await tester.tap(find.textContaining('word '));
+      await tester.pumpAndSettle();
+      final message = find.descendant(
+        of: find.byType(NetraEntryDetailsScreen),
+        matching: find.textContaining('word '),
+      );
+      expect(tester.getSize(message).width, lessThanOrEqualTo(720));
+      expect(tester.getSize(find.textContaining('at at')).width,
+          greaterThan(1000));
+    });
+
+    testWidgets('mirrors from right to left', (tester) async {
+      _resize(tablet);
+      final netra = build()..log('apple');
+      await tester.pumpWidget(MaterialApp(
+        builder: (_, child) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: child!,
+        ),
+        home: NetraDashboardScreen(netra),
+      ));
+      expect(tester.getTopRight(find.byType(ListView)).dx, tablet.width);
+      await tester.tap(find.text('apple'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.byType(NetraEntryDetailsScreen)),
+        const Rect.fromLTRB(0, 56, 1180 - 420, 820),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a snack bar also fits a theme with fixed ones',
+        (tester) async {
+      _resize(tablet);
+      final netra = Netra(
+        disableDebugConsoleLogs: true,
+        theme: (_) => ThemeData(
+          snackBarTheme:
+              const SnackBarThemeData(behavior: SnackBarBehavior.fixed),
+        ),
+      )..log('apple');
+      await tester.pumpWidget(MaterialApp(home: NetraDashboardScreen(netra)));
+      await tester.longPress(find.text('apple'));
+      await tester.pumpAndSettle();
+      expect(find.text('Copied'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpAndSettle(const Duration(seconds: 3));
     });
   });
 }

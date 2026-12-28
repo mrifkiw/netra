@@ -77,16 +77,29 @@ void netraMessage(
   String text, {
   SnackBarAction? action,
 }) {
+  final hasRoom = MediaQuery.sizeOf(context).width >= 512;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
         content: Text(text),
         action: action,
+        // A width works only when floating, which a custom theme may not be.
+        width: hasRoom ? 480 : null,
+        behavior: hasRoom ? SnackBarBehavior.floating : null,
         duration: Duration(seconds: action == null ? 2 : 6),
       ),
     );
 }
+
+/// Keeps facts and messages from becoming too wide to read.
+Widget netraReadable(Widget child) => Align(
+      alignment: AlignmentDirectional.topStart,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: child,
+      ),
+    );
 
 /// For numbers that change or line up.
 const netraTabular = [FontFeature.tabularFigures()];
