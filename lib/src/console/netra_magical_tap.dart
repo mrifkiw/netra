@@ -46,6 +46,7 @@ class _NetraMagicalTapState extends State<NetraMagicalTap> {
         _count++;
 
         if (_count == 10) {
+          _count = 0;
           widget.netra.button.show(context);
         }
       },

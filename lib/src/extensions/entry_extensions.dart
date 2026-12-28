@@ -12,6 +12,11 @@ extension NetraNetworkEntryXs on NetworkNetraEntry {
     return '${response.receivedAt!.difference(request.sentAt!).inMilliseconds} ms';
   }
 
+  /// The response size, or null when it is not known.
+  String? get asReadableSize => response.size == null
+      ? null
+      : '${(response.size! / 1024).toStringAsFixed(2)} kb';
+
   String toCurlCommand() {
     final components = <String>['curl'];
 
@@ -34,13 +39,21 @@ extension NetraNetworkEntryXs on NetworkNetraEntry {
         body = Map.fromEntries(body.fields);
       }
 
-      final bodyString = body is String ? body : jsonEncode(body);
+      final bodyString = body is String ? body : _encode(body);
       components.add("-d '${_escape(bodyString)}'");
     }
 
     components.add("'${request.url}'");
 
     return components.join(' ');
+  }
+
+  String _encode(Object? body) {
+    try {
+      return jsonEncode(body);
+    } catch (_) {
+      return '$body';
+    }
   }
 
   String _escape(String input) {

@@ -2,48 +2,187 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netra/netra.dart';
+import 'package:netra/src/extensions/entry_extensions.dart';
+
+const _secret = 'S3CRET';
 
 class _FakeAdapter implements HttpClientAdapter {
+  _FakeAdapter({this.fails = false});
+
+  final bool fails;
+
   @override
-  Future<ResponseBody> fetch(RequestOptions options, _, __) async =>
-      ResponseBody.fromString(
-        '{"ok":true}',
-        200,
-        headers: {
-          Headers.contentTypeHeader: [Headers.jsonContentType],
-        },
+  Future<ResponseBody> fetch(RequestOptions options, _, __) async {
+    if (fails) {
+      throw DioException.connectionTimeout(
+        timeout: Duration.zero,
+        requestOptions: options,
       );
+    }
+    return ResponseBody.fromString('{"token":"$_secret"}', 200, headers: {
+      Headers.contentTypeHeader: [Headers.jsonContentType],
+      Headers.contentLengthHeader: ['2048'],
+      'set-cookie': ['id=$_secret'],
+    });
+  }
 
   @override
   void close({bool force = false}) {}
 }
 
+/// Counts how often it is turned into text.
+class _Counted {
+  int reads = 0;
+
+  @override
+  String toString() {
+    reads++;
+    return 'counted';
+  }
+}
+
 void main() {
-  Netra build() => Netra(disableDebugConsoleLogs: true);
+  Netra build({
+    NetraNetworkCapture capture = NetraNetworkCapture.summary,
+    int length = 2500,
+    bool enabled = true,
+    String? password,
+    Widget? customTab,
+  }) =>
+      Netra(
+        enabled: enabled,
+        password: password,
+        ignorePassword: false,
+        logBufferLength: length,
+        networkCapture: capture,
+        customTab: customTab,
+        onShare: (_) {},
+        disableDebugConsoleLogs: true,
+      );
 
-  test('log and database add entries, newest first', () {
-    final netra = build();
-    netra.log('hello');
-    netra.database(target: 'language', value: 'en', source: 'prefs');
+  Future<NetworkNetraEntry> send(Netra netra, {bool fails = false}) async {
+    final dio = Dio()
+      ..httpClientAdapter = _FakeAdapter(fails: fails)
+      ..interceptors.add(NetraDioInterceptor(netra));
+    try {
+      await dio.post<dynamic>(
+        'https://example.com/items?access_token=$_secret',
+        data: {'password': _secret, 'name': 'A'},
+        options: Options(headers: {'Authorization': 'Basic $_secret'}),
+      );
+    } on DioException catch (_) {}
+    return netra.logs.value.whereType<NetworkNetraEntry>().single;
+  }
 
-    expect(netra.logs.value.first, isA<DatabaseNetraEntry>());
-    expect(netra.logs.value.last, isA<PlainNetraEntry>());
+  Future<BuildContext> pumpApp(WidgetTester tester, {Netra? observed}) async {
+    late BuildContext context;
+    await tester.pumpWidget(MaterialApp(
+      navigatorObservers: [
+        if (observed != null) NetraNavigatorObserver(observed),
+      ],
+      home: Builder(builder: (c) {
+        context = c;
+        return const Text('app page');
+      }),
+    ));
+    return context;
+  }
 
-    netra.clear();
-    expect(netra.logs.value, isEmpty);
+  group('storage', () {
+    test('entries are newest first and clear removes them', () {
+      final netra = build()
+        ..log('hello')
+        ..database(target: 'language', value: 'en', source: 'prefs');
+      expect(netra.logs.value.first, isA<DatabaseNetraEntry>());
+      expect(netra.logs.value.last, isA<PlainNetraEntry>());
+
+      netra.clear();
+      expect(netra.logs.value, isEmpty);
+      expect(netra.logs.count(NetraType.plain), 0);
+    });
+
+    test('a full log drops the oldest entry', () {
+      final netra = build(length: 3);
+      netra.database(target: 'a', value: 1, source: 'b');
+      for (var i = 0; i < 4; i++) {
+        netra.log('$i');
+      }
+      expect(netra.logs.value.map((e) => e.contents.first), ['3', '2', '1']);
+      expect(netra.logs.count(NetraType.plain), 3);
+      expect(netra.logs.count(NetraType.database), 0);
+    });
+
+    test('stores nothing when it is off', () {
+      final value = _Counted();
+      final netra = build(enabled: false)
+        ..log(value)
+        ..database(target: 'a', value: value, source: 'b');
+      expect(netra.logs.value, isEmpty);
+      expect(value.reads, 0);
+    });
+
+    testWidgets('logging while building is safe and heard once per frame',
+        (tester) async {
+      final netra = build();
+      var calls = 0;
+      netra.logs.addListener(() => calls++);
+      await tester.pumpWidget(ListenableBuilder(
+        listenable: netra.logs,
+        builder: (_, __) => Builder(builder: (_) {
+          if (netra.logs.length < 5) {
+            for (var i = 0; i < 5; i++) {
+              netra.log('during build');
+            }
+          }
+          return const SizedBox();
+        }),
+      ));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(calls, 1);
+    });
   });
 
-  test('the Dio interceptor records a request', () async {
-    final netra = build();
-    final dio = Dio()
-      ..httpClientAdapter = _FakeAdapter()
-      ..interceptors.add(NetraDioInterceptor(netra));
+  group('network', () {
+    test('summary keeps no query, headers or bodies', () async {
+      final entry = await send(build());
+      expect(entry.request.url, 'https://example.com/items');
+      expect(entry.response.statusCode, 200);
+      expect(entry.request.headers, isNull);
+      expect(entry.request.body, isNull);
+      expect(entry.response.headers, isNull);
+      expect(entry.response.body, isNull);
+      expect(entry.asReadableSize, '2.00 kb');
+      expect('$entry', contains('200 OK'));
+    });
 
-    await dio.get<dynamic>('https://example.com/items');
+    test('full hides secrets in the entry, its text and its cURL', () async {
+      final entry = await send(build(capture: NetraNetworkCapture.full));
+      expect(entry.request.body, {'password': '[redacted]', 'name': 'A'});
+      expect('$entry', isNot(contains(_secret)));
+      expect(entry.toCurlCommand(), isNot(contains(_secret)));
+      expect(entry.searchText, isNot(contains(_secret.toLowerCase())));
+    });
 
-    final entry = netra.logs.value.whereType<NetworkNetraEntry>().single;
-    expect(entry.request.url, 'https://example.com/items');
-    expect(entry.response.statusCode, 200);
+    test('a failed request shows its reason and duration', () async {
+      final entry = await send(build(), fails: true);
+      expect(entry.response.statusCode, isNull);
+      expect(entry.statusLabel, 'connectionTimeout');
+      expect(entry.asReadableDuration, isNot('N/A ms'));
+    });
+  });
+
+  test('a storage value under a sensitive key is hidden', () {
+    final netra = build()
+      ..database(target: 'access_token', value: _secret, source: 'prefs')
+      ..log('password=$_secret');
+    expect(netra.logs.value.join(), isNot(contains(_secret)));
+  });
+
+  test('times have two digits', () {
+    final netra = build()..log('a');
+    expect(netra.logs.value.single.timeFormatted,
+        matches(RegExp(r'^\d\d:\d\d:\d\d$')));
   });
 
   test('the old names are aliases of the new ones', () {
@@ -51,30 +190,145 @@ void main() {
     expect(Logarte, Netra);
   });
 
-  testWidgets('the console opens and does not log its own routes', (
-    tester,
-  ) async {
+  testWidgets('navigation keeps names and hides sensitive arguments',
+      (tester) async {
     final netra = build();
-    late BuildContext context;
-    await tester.pumpWidget(
-      MaterialApp(
-        navigatorObservers: [NetraNavigatorObserver(netra)],
-        home: Builder(
-          builder: (c) {
-            context = c;
-            return const SizedBox();
-          },
-        ),
-      ),
-    );
+    final context = await pumpApp(tester, observed: netra);
     netra.clear();
-    netra.log('visible entry');
-
-    netra.openConsole(context);
+    Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (_) => const SizedBox(),
+      settings: const RouteSettings(
+        name: '/details',
+        arguments: {'token': _secret, 'id': 3},
+      ),
+    ));
     await tester.pumpAndSettle();
+    final entry = netra.logs.value.single as NavigatorNetraEntry;
+    expect(entry.message, 'PUSH to "/details"');
+    expect(entry.arguments, {'token': '[redacted]', 'id': 3});
+  });
 
-    expect(find.byType(NetraDashboardScreen), findsOneWidget);
-    expect(find.textContaining('visible entry'), findsWidgets);
-    expect(netra.logs.value.whereType<NavigatorNetraEntry>(), isEmpty);
+  group('console', () {
+    testWidgets('opens and does not log its own routes', (tester) async {
+      final netra = build();
+      final context = await pumpApp(tester, observed: netra);
+      netra
+        ..clear()
+        ..log('visible *entry*');
+
+      netra.openConsole(context);
+      await tester.pumpAndSettle();
+
+      expect(find.text('visible *entry*'), findsOneWidget);
+      expect(netra.logs.count(NetraType.navigation), 0);
+    });
+
+    testWidgets('does not open when Netra is off', (tester) async {
+      final context = await pumpApp(tester);
+      build(enabled: false).openConsole(context);
+      await tester.pumpAndSettle();
+      expect(find.text('app page'), findsOneWidget);
+    });
+
+    testWidgets('password: back leaves, wrong stays, right opens, lock asks',
+        (tester) async {
+      final netra = build(password: 'right');
+      final context = await pumpApp(tester);
+
+      netra.openConsole(context);
+      await tester.pumpAndSettle();
+      expect(find.byType(NetraDashboardScreen), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('app page'), findsOneWidget);
+
+      netra.openConsole(context);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'wrong');
+      await tester.tap(find.byIcon(Icons.login));
+      await tester.pumpAndSettle();
+      expect(find.byType(NetraDashboardScreen), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'right');
+      await tester.tap(find.byIcon(Icons.login));
+      await tester.pumpAndSettle();
+      expect(find.byType(NetraDashboardScreen), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.lock_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('app page'), findsOneWidget);
+      expect(netra.isLocked, isTrue);
+    });
+
+    testWidgets('search finds entries and new ones arrive while open',
+        (tester) async {
+      final netra = build()
+        ..log('apple')
+        ..log('banana');
+      await tester.pumpWidget(MaterialApp(home: NetraDashboardScreen(netra)));
+      await tester.enterText(find.byType(TextField), 'APP');
+      await tester.pumpAndSettle();
+      expect(find.text('apple'), findsOneWidget);
+      expect(find.text('banana'), findsNothing);
+
+      netra.log('pineapple');
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('pineapple'), findsOneWidget);
+    });
+
+    testWidgets('an opened entry stays open when a new one arrives',
+        (tester) async {
+      final netra = build()..log(List.filled(20, 'line').join('\n'));
+      await tester.pumpWidget(MaterialApp(home: NetraDashboardScreen(netra)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Show more'));
+      await tester.pumpAndSettle();
+      netra.log('new');
+      await tester.pumpAndSettle();
+      expect(find.text('new'), findsOneWidget);
+      expect(find.text('Show less'), findsOneWidget);
+    });
+
+    testWidgets('request details open in both capture modes', (tester) async {
+      for (final capture in NetraNetworkCapture.values) {
+        final netra = build(capture: capture);
+        await tester.runAsync(() => send(netra));
+        await tester.pumpWidget(MaterialApp(
+          key: UniqueKey(),
+          home: NetraDashboardScreen(netra),
+        ));
+        await tester.tap(find.text('POST'));
+        await tester.pumpAndSettle();
+        final full = capture == NetraNetworkCapture.full;
+        expect(find.text('BODY'), full ? findsOneWidget : findsNothing);
+        await tester.tap(find.text('Response'));
+        await tester.pumpAndSettle();
+        expect(find.text('200 OK'), findsOneWidget);
+        expect(find.textContaining('are not kept'),
+            full ? findsNothing : findsOneWidget);
+        expect(find.textContaining(_secret), findsNothing);
+      }
+    });
+
+    testWidgets('ten taps show the button, and again after hiding it',
+        (tester) async {
+      final netra = build();
+      await tester.pumpWidget(MaterialApp(
+        home: Center(
+          child: NetraMagicalTap(netra: netra, child: const Text('tap')),
+        ),
+      ));
+      for (var round = 0; round < 2; round++) {
+        for (var i = 0; i < 10; i++) {
+          await tester.tap(find.text('tap'));
+        }
+        await tester.pumpAndSettle();
+        expect(netra.isOverlayAttached, isTrue);
+        netra.detachOverlay();
+        await tester.pumpAndSettle();
+        expect(netra.isOverlayAttached, isFalse);
+      }
+    });
   });
 }

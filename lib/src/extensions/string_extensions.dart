@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -30,10 +28,5 @@ extension NetraStringXs on String {
     HapticFeedback.lightImpact();
 
     return Clipboard.setData(ClipboardData(text: this));
-  }
-
-  String get asReadableSize {
-    final encoded = utf8.encode(this);
-    return '${(encoded.length / 1024).toStringAsFixed(2)} kb';
   }
 }

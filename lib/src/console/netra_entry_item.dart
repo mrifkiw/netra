@@ -3,7 +3,6 @@ import 'package:netra/netra.dart';
 import 'package:netra/src/console/expandable_text.dart';
 import 'package:netra/src/console/network_log_entry_details_screen.dart';
 import 'package:netra/src/extensions/entry_extensions.dart';
-import 'package:netra/src/extensions/route_extensions.dart';
 import 'package:netra/src/extensions/string_extensions.dart';
 
 class NetraEntryItem extends StatelessWidget {
@@ -116,12 +115,19 @@ class _NavigationItem extends StatelessWidget {
             size: 20.0,
           ),
           const SizedBox(width: 8.0),
-          _LuxuryText(
-            text: entry.previousRoute != null
-                ? entry.action == NavigationAction.pop
-                    ? '*$action* from *"${entry.route.routeName}"* to *"${entry.previousRoute.routeName}"*'
-                    : '*$action* to *"${entry.route.routeName}"*'
-                : '*$action* to *"${entry.route.routeName}"*',
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '$action ',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  TextSpan(text: entry.message.substring('$action '.length)),
+                ],
+              ),
+              style: const TextStyle(fontSize: 14.0, height: 22 / 14),
+            ),
           ),
         ],
       ),
@@ -142,6 +148,11 @@ class _NavigationItem extends StatelessWidget {
 class _NetworkItem extends StatelessWidget {
   final NetworkNetraEntry entry;
   final Netra instance;
+
+  bool get _isSuccess {
+    final code = entry.response.statusCode;
+    return code != null && code >= 200 && code < 300;
+  }
 
   const _NetworkItem({
     Key? key,
@@ -168,17 +179,12 @@ class _NetworkItem extends StatelessWidget {
       title: Row(
         children: [
           Icon(
-            entry.response.statusCode == null
-                ? Icons.public_off_rounded
-                : entry.response.statusCode! >= 200 &&
-                        entry.response.statusCode! < 300
-                    ? Icons.public_rounded
-                    : Icons.public_off_rounded,
-            color: entry.response.statusCode == null
-                ? Colors.grey
-                : entry.response.statusCode! >= 200 &&
-                        entry.response.statusCode! < 300
-                    ? Colors.green
+            _isSuccess ? Icons.public_rounded : Icons.public_off_rounded,
+            color: _isSuccess
+                ? Colors.green
+                : entry.response.statusCode == null &&
+                        entry.response.error == null
+                    ? Colors.grey
                     : Colors.red,
             size: 20.0,
           ),
@@ -209,7 +215,12 @@ class _NetworkItem extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 2.0),
             child: Text(
-              '${entry.timeFormatted} • ${'${entry.asReadableDuration} • ${entry.response.body.toString().asReadableSize}'}',
+              [
+                entry.timeFormatted,
+                entry.asReadableDuration,
+                if (entry.asReadableSize != null) entry.asReadableSize,
+                if (entry.response.error != null) entry.response.error,
+              ].join(' • '),
               style: const TextStyle(
                 fontSize: 12.0,
                 color: Colors.grey,
@@ -255,12 +266,11 @@ class _DatabaseItem extends StatelessWidget {
           const SizedBox(width: 8.0),
           Expanded(
             child: ExpandableText(
-              text: '*${entry.target}*: ${entry.value}',
-              isRichText: true,
+              title: '${entry.target}: ',
+              text: '${entry.value}',
               style: const TextStyle(
                 fontSize: 14.0,
                 height: 22 / 14,
-                color: Colors.black,
               ),
             ),
           ),
@@ -274,59 +284,6 @@ class _DatabaseItem extends StatelessWidget {
             fontSize: 12.0,
             color: Colors.grey,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LuxuryText extends StatelessWidget {
-  final String text;
-
-  const _LuxuryText({required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    final List<InlineSpan> children = [];
-
-    final regex = RegExp(r'\*(.*?)\*');
-    final matches = regex.allMatches(text);
-
-    int currentIndex = 0;
-    for (final match in matches) {
-      if (match.start > currentIndex) {
-        children.add(
-          TextSpan(
-            text: text.substring(currentIndex, match.start),
-          ),
-        );
-      }
-
-      children.add(
-        TextSpan(
-          text: match.group(1),
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      );
-
-      currentIndex = match.end;
-    }
-
-    if (currentIndex < text.length) {
-      children.add(TextSpan(
-        text: text.substring(currentIndex),
-      ));
-    }
-
-    return RichText(
-      text: TextSpan(
-        children: children,
-        style: const TextStyle(
-          fontSize: 14.0,
-          height: 22 / 14,
-          color: Colors.black,
         ),
       ),
     );

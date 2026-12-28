@@ -27,6 +27,14 @@ class _NetworkLogEntryDetailsScreenState
   final ScrollController _scrollController1 = ScrollController();
   final ScrollController _scrollController2 = ScrollController();
 
+  bool get _isFull => widget.entry.capture == NetraNetworkCapture.full;
+
+  // Formatted once, and only for the request that is opened.
+  late final _requestHeaders = widget.entry.request.headers.prettyJson;
+  late final _requestBody = widget.entry.request.body.prettyJson;
+  late final _responseHeaders = widget.entry.response.headers.prettyJson;
+  late final _responseBody = widget.entry.response.body.prettyJson;
+
   @override
   void dispose() {
     _scrollController1.dispose();
@@ -64,7 +72,11 @@ class _NetworkLogEntryDetailsScreenState
             icon: const Icon(Icons.arrow_back),
           ),
           title: Text(
-            '${widget.entry.asReadableDuration}, ${widget.entry.response.body.toString().asReadableSize}',
+            [
+              widget.entry.asReadableDuration,
+              if (widget.entry.asReadableSize != null)
+                widget.entry.asReadableSize,
+            ].join(', '),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -81,14 +93,16 @@ class _NetworkLogEntryDetailsScreenState
                     value: MenuItem.copy,
                     child: Text('Copy'),
                   ),
-                  const PopupMenuItem<MenuItem>(
-                    value: MenuItem.copyCurl,
-                    child: Text('Copy cURL'),
-                  ),
-                  const PopupMenuItem<MenuItem>(
-                    value: MenuItem.share,
-                    child: Text('Share'),
-                  ),
+                  if (_isFull)
+                    const PopupMenuItem<MenuItem>(
+                      value: MenuItem.copyCurl,
+                      child: Text('Copy cURL'),
+                    ),
+                  if (widget.instance.onShare != null)
+                    const PopupMenuItem<MenuItem>(
+                      value: MenuItem.share,
+                      child: Text('Share'),
+                    ),
                 ];
               },
             ),
@@ -122,16 +136,19 @@ class _NetworkLogEntryDetailsScreenState
                             title: 'URL',
                             subtitle: widget.entry.request.url,
                           ),
-                          const Divider(height: 0.0),
-                          SelectableCopiableTile(
-                            title: 'HEADERS',
-                            subtitle: widget.entry.request.headers.prettyJson,
-                          ),
-                          if (widget.entry.request.method != 'GET') ...[
+                          if (_isFull) ...[
+                            const Divider(height: 0.0),
+                            SelectableCopiableTile(
+                              title: 'HEADERS',
+                              subtitle: _requestHeaders,
+                            ),
+                          ],
+                          if (_isFull &&
+                              widget.entry.request.method != 'GET') ...[
                             const Divider(height: 0.0),
                             SelectableCopiableTile(
                               title: 'BODY',
-                              subtitle: widget.entry.request.body.prettyJson,
+                              subtitle: _requestBody,
                             ),
                           ],
                         ],
@@ -143,20 +160,26 @@ class _NetworkLogEntryDetailsScreenState
                         controller: _scrollController2,
                         children: [
                           SelectableCopiableTile(
-                            title: 'STATUS CODE',
-                            subtitle:
-                                widget.entry.response.statusCode.toString(),
+                            title: 'STATUS',
+                            subtitle: widget.entry.statusLabel,
                           ),
-                          const Divider(height: 0.0),
-                          SelectableCopiableTile(
-                            title: 'HEADERS',
-                            subtitle: widget.entry.response.headers.prettyJson,
-                          ),
-                          const Divider(height: 0.0),
-                          SelectableCopiableTile(
-                            title: 'BODY',
-                            subtitle: widget.entry.response.body.prettyJson,
-                          ),
+                          if (_isFull) ...[
+                            const Divider(height: 0.0),
+                            SelectableCopiableTile(
+                              title: 'HEADERS',
+                              subtitle: _responseHeaders,
+                            ),
+                            const Divider(height: 0.0),
+                            SelectableCopiableTile(
+                              title: 'BODY',
+                              subtitle: _responseBody,
+                            ),
+                          ] else
+                            const ListTile(
+                              subtitle: Text(
+                                'Headers and bodies are not kept. Set networkCapture to full to see them.',
+                              ),
+                            ),
                         ],
                       ),
                     ),

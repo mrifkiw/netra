@@ -20,6 +20,7 @@ class NetraButtonController {
   bool _isInserted = false;
 
   void show(BuildContext context) {
+    if (!_netra.enabled) return;
     if (_entry != null && (_overlay?.mounted ?? false)) return;
     hide();
 

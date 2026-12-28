@@ -1,69 +1,62 @@
 import 'package:dio/dio.dart';
-import 'package:netra/netra.dart';
+import 'package:netra/src/models/netra_entry.dart';
+import 'package:netra/src/models/netra_network_capture.dart';
+import 'package:netra/src/netra.dart';
 
 class NetraDioInterceptor extends Interceptor {
   final Netra _netra;
 
   NetraDioInterceptor(this._netra);
 
-  final _cache = <RequestOptions, DateTime>{};
+  /// An [Expando] forgets a request once nothing else uses it.
+  final _sentAt = Expando<DateTime>();
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    _cache[options] = DateTime.now();
-
-    return super.onRequest(options, handler);
+    _sentAt[options] = DateTime.now();
+    handler.next(options);
   }
 
   @override
   void onResponse(Response response, ResponseInterceptorHandler handler) {
-    final Map<String, String> responseHeaders = response.headers.map.map(
-      (key, value) => MapEntry(key, value.join(', ')),
-    );
-    final sentAt = _cache[response.requestOptions];
-    final receivedAt = DateTime.now();
-
-    _netra.network(
-      request: NetworkRequestNetraEntry(
-        url: response.requestOptions.uri.toString(),
-        method: response.requestOptions.method,
-        headers: response.requestOptions.headers,
-        body: response.requestOptions.data,
-        sentAt: sentAt,
-      ),
-      response: NetworkResponseNetraEntry(
-        statusCode: response.statusCode,
-        headers: responseHeaders,
-        body: response.data,
-        receivedAt: receivedAt,
-      ),
-      write: false,
-    );
-
-    return super.onResponse(response, handler);
+    _record(response.requestOptions, response);
+    handler.next(response);
   }
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
-    final Map<String, String>? responseHeaders = err.response?.headers.map.map(
-      (key, value) => MapEntry(key, value.join(', ')),
-    );
+    _record(err.requestOptions, err.response, error: err.type.name);
+    handler.next(err);
+  }
 
-    _netra.network(
-      request: NetworkRequestNetraEntry(
-        url: err.requestOptions.uri.toString(),
-        method: err.requestOptions.method,
-        headers: err.requestOptions.headers,
-        body: err.requestOptions.data,
-      ),
-      response: NetworkResponseNetraEntry(
-        statusCode: err.response?.statusCode ?? 0,
-        headers: responseHeaders,
-        body: err.response?.data,
-      ),
-      write: false,
-    );
-
-    return super.onError(err, handler);
+  void _record(RequestOptions options, Response? response, {String? error}) {
+    if (!_netra.enabled) return;
+    // Logging must never break a request.
+    try {
+      final full = _netra.networkCapture == NetraNetworkCapture.full;
+      _netra.network(
+        request: NetworkRequestNetraEntry(
+          url: options.uri.toString(),
+          method: options.method,
+          headers: full ? options.headers : null,
+          body: full ? options.data : null,
+          sentAt: _sentAt[options],
+        ),
+        response: NetworkResponseNetraEntry(
+          statusCode: response?.statusCode,
+          headers: full
+              ? response?.headers.map.map(
+                  (key, value) => MapEntry(key, value.join(', ')),
+                )
+              : null,
+          body: full ? response?.data : null,
+          receivedAt: DateTime.now(),
+          error: error,
+          size: int.tryParse(
+            response?.headers.value(Headers.contentLengthHeader) ?? '',
+          ),
+        ),
+      );
+    } catch (_) {}
   }
 }

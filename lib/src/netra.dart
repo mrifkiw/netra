@@ -4,23 +4,49 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_auth_screen.dart';
 import 'package:netra/src/console/netra_button_controller.dart';
-import 'package:netra/src/extensions/object_extensions.dart';
 import 'package:netra/src/extensions/route_extensions.dart';
-import 'package:netra/src/models/netra_entry.dart';
 import 'package:netra/src/models/navigation_action.dart';
+import 'package:netra/src/models/netra_entry.dart';
+import 'package:netra/src/models/netra_network_capture.dart';
+import 'package:netra/src/redaction/netra_redactor.dart';
+import 'package:netra/src/store/netra_logs.dart';
 
 class Netra {
+  /// Whether Netra does anything. When false it stores nothing and the
+  /// console does not open, so calls can stay in the code of every build.
+  final bool enabled;
+
+  /// Guards the console. Null: no password.
   final String? password;
+
+  /// Skips [password]. By default it is skipped in debug and profile builds.
   final bool ignorePassword;
+
   final Function(String data)? onShare;
   final Function(String data)? onExport;
+
+  /// How many entries are kept; the oldest go first.
   final int logBufferLength;
+
   final Function(BuildContext context)? onRocketLongPressed;
   final Function(BuildContext context)? onRocketDoubleTapped;
+
+  /// Whether to stop writing to the IDE's debug console as well.
   final bool disableDebugConsoleLogs;
+
   final Widget? customTab;
 
+  /// How much of each request is kept.
+  final NetraNetworkCapture networkCapture;
+
+  /// Hides secrets before anything is stored.
+  final NetraRedactor redactor;
+
+  /// About how many characters are kept of one message, value or body.
+  final int maxContentLength;
+
   Netra({
+    this.enabled = true,
     this.password,
     this.ignorePassword = !kReleaseMode,
     this.onShare,
@@ -30,170 +56,179 @@ class Netra {
     this.logBufferLength = 2500,
     this.disableDebugConsoleLogs = false,
     this.customTab,
-  });
+    this.networkCapture = NetraNetworkCapture.summary,
+    this.maxContentLength = 100000,
+    NetraRedactor? redactor,
+  }) : redactor = redactor ?? NetraRedactor();
 
   /// Controls the floating button that opens the console.
   late final NetraButtonController button = NetraButtonController(this);
 
-  final logs = ValueNotifier(<NetraEntry>[]);
-  void _add(NetraEntry entry) {
-    if (logs.value.length > logBufferLength) {
-      logs.value.removeAt(0);
-    }
-    logs.value = [entry, ...logs.value];
+  /// The stored entries. Listen to it to follow them.
+  late final NetraLogs logs = NetraLogs(logBufferLength);
+
+  /// Whether the console asks for [password] when it opens.
+  bool get isLocked => password != null && !ignorePassword && !_unlocked;
+  bool _unlocked = false;
+
+  /// Unlocks the console until [lock] or a restart. Returns whether
+  /// [attempt] was right.
+  bool unlock(String attempt) {
+    if (attempt == password) _unlocked = true;
+    return !isLocked;
   }
+
+  /// Makes the console ask for the password again.
+  void lock() => _unlocked = false;
+
+  /// `developer.log` does nothing in release builds, so don't prepare text
+  /// for it there.
+  bool get _writesToIde => !disableDebugConsoleLogs && !kReleaseMode;
+
+  void _ide(String message, {StackTrace? stackTrace}) =>
+      developer.log(message, name: 'netra', stackTrace: stackTrace);
 
   @Deprecated('Use netra.log() instead')
   void info(
     Object? message, {
     bool write = true,
     String? source,
-  }) {
-    _log(
-      message,
-      write: write,
-      source: source,
-    );
-  }
-
-  void log(
-    Object? message, {
-    bool write = true,
-    StackTrace? stackTrace,
-    String? source,
-  }) {
-    _log(
-      message,
-      write: write,
-      stackTrace: stackTrace,
-      source: source,
-    );
-  }
+  }) =>
+      log(message, write: write, source: source);
 
   @Deprecated('Use netra.log() instead')
   void error(
     Object? message, {
     StackTrace? stackTrace,
     bool write = true,
-  }) {
-    _log(
-      'ERROR: $message\n\nTRACE: $stackTrace',
-      write: write,
-    );
-  }
+  }) =>
+      log('ERROR: $message\n\nTRACE: $stackTrace', write: write);
 
-  void network({
-    required NetworkRequestNetraEntry request,
-    required NetworkResponseNetraEntry response,
+  /// Logs [message]. With [write] false it only goes to the IDE.
+  void log(
+    Object? message, {
     bool write = true,
+    StackTrace? stackTrace,
+    String? source,
   }) {
+    if (!enabled || (!write && !_writesToIde)) return;
     try {
-      _log(
-        '[${request.method}] URL: ${request.url}',
-        write: write,
-      );
-      _log(
-        'HEADERS: ${request.headers.prettyJson}',
-        write: write,
-      );
-      _log(
-        'BODY: ${request.body.prettyJson}',
-        write: write,
-      );
-      _log(
-        'STATUS CODE: ${response.statusCode}',
-        write: write,
-      );
-      _log(
-        'RESPONSE HEADERS: ${response.headers.prettyJson}',
-        write: write,
-      );
-      _log(
-        'RESPONSE BODY: ${response.body.prettyJson}',
-        write: write,
-      );
-
-      _add(
-        NetworkNetraEntry(
-          request: request,
-          response: response,
-        ),
-      );
+      final text = redactor.limitedText('$message', maxContentLength);
+      if (_writesToIde) _ide(text, stackTrace: stackTrace);
+      if (write) {
+        logs.add(
+          PlainNetraEntry(
+            stackTrace == null ? text : '$text\n\n$stackTrace',
+            source: source,
+          ),
+        );
+      }
     } catch (_) {}
   }
 
-  void _log(
-    Object? message, {
+  /// Logs a request. Call it for clients other than Dio.
+  void network({
+    required NetworkRequestNetraEntry request,
+    required NetworkResponseNetraEntry response,
+    @Deprecated('Has no effect: a request is one entry in the console')
     bool write = true,
-    String? source,
-    StackTrace? stackTrace,
   }) {
-    if (!disableDebugConsoleLogs) {
-      developer.log(
-        message.toString(),
-        name: 'netra',
-        stackTrace: stackTrace,
-      );
-    }
-
-    if (write) {
-      _add(
-        PlainNetraEntry(
-          '${message.toString()}${stackTrace != null ? '\n\n$stackTrace' : ''}',
-          source: source,
-        ),
-      );
-    }
+    if (!enabled) return;
+    try {
+      final entry = _safeRequest(request, response);
+      logs.add(entry);
+      if (_writesToIde) _ide('$entry');
+    } catch (_) {}
   }
+
+  NetworkNetraEntry _safeRequest(
+    NetworkRequestNetraEntry request,
+    NetworkResponseNetraEntry response,
+  ) {
+    final full = networkCapture == NetraNetworkCapture.full;
+    final body = response.body;
+    return NetworkNetraEntry(
+      capture: networkCapture,
+      request: NetworkRequestNetraEntry(
+        method: request.method,
+        url: redactor.url(request.url, keepQuery: full),
+        headers: full ? _safeHeaders(request.headers) : null,
+        body: full ? _safeBody(request.body) : null,
+        sentAt: request.sentAt,
+      ),
+      response: NetworkResponseNetraEntry(
+        statusCode: response.statusCode,
+        headers: full
+            ? _safeHeaders(response.headers)
+                ?.map((key, value) => MapEntry(key, '$value'))
+            : null,
+        body: full ? _safeBody(body) : null,
+        receivedAt: response.receivedAt,
+        error: response.error,
+        size: response.size ??
+            (body is String
+                ? body.length
+                : body is List<int>
+                    ? body.length
+                    : null),
+      ),
+    );
+  }
+
+  Map<String, dynamic>? _safeHeaders(Map<String, dynamic>? headers) =>
+      headers == null
+          ? null
+          : redactor.value(headers, maxLength: maxContentLength)
+              as Map<String, Object?>;
+
+  Object? _safeBody(Object? body) =>
+      redactor.value(body, maxLength: maxContentLength);
 
   void navigation({
     required Route<dynamic>? route,
     required Route<dynamic>? previousRoute,
     required NavigationAction action,
   }) {
+    if (!enabled) return;
     try {
+      // The console's own screens.
       if ([route.routeName, previousRoute.routeName]
-          .any((e) => e?.contains('/netra') == true)) {
+          .any((name) => name.startsWith('/netra_'))) {
         return;
       }
 
-      // TODO: make it common logic
-      final message = previousRoute != null
-          ? action == NavigationAction.pop
-              ? '$action from "${route.routeName}" to "${previousRoute.routeName}"'
-              : '$action to "${route.routeName}"'
-          : '$action to "${route.routeName}"';
-
-      _log(message, write: false);
-
-      _add(
-        NavigatorNetraEntry(
-          route: route,
-          previousRoute: previousRoute,
-          action: action,
+      final entry = NavigatorNetraEntry(
+        routeName: redactor.url(route.routeName),
+        previousRouteName: previousRoute == null
+            ? null
+            : redactor.url(previousRoute.routeName),
+        action: action,
+        arguments: redactor.value(
+          route?.settings.arguments,
+          maxLength: maxContentLength,
         ),
       );
+      logs.add(entry);
+      if (_writesToIde) _ide(entry.message);
     } catch (_) {}
   }
 
+  /// Logs a storage access. The value is hidden when [target] is a sensitive
+  /// key, such as `access_token`.
   void database({
     required String target,
     required Object? value,
     required String source,
   }) {
+    if (!enabled) return;
     try {
-      _log(
-        '$source: $target → $value',
-        write: false,
+      final safe = redactor.value(
+        value,
+        key: target,
+        maxLength: maxContentLength,
       );
-
-      _add(
-        DatabaseNetraEntry(
-          target: target,
-          value: value,
-          source: source,
-        ),
-      );
+      logs.add(DatabaseNetraEntry(target: target, value: safe, source: source));
+      if (_writesToIde) _ide('$source: $target → $safe');
     } catch (_) {}
   }
 
@@ -211,6 +246,7 @@ class Netra {
   void detachOverlay() => button.hide();
 
   Future<void> openConsole(BuildContext context) async {
+    if (!enabled) return;
     return Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => NetraAuthScreen(this),
@@ -219,7 +255,6 @@ class Netra {
     );
   }
 
-  void clear() {
-    logs.value = [];
-  }
+  /// Removes all entries.
+  void clear() => logs.clear();
 }

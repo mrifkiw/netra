@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 
+/// Text that starts with [maxLines] lines and can be opened in full.
 class ExpandableText extends StatefulWidget {
+  /// Shown in bold before [text].
+  final String? title;
   final String text;
   final TextStyle? style;
   final int maxLines;
-  final bool isRichText;
 
   const ExpandableText({
     Key? key,
+    this.title,
     required this.text,
     this.style,
     this.maxLines = 5,
-    this.isRichText = false,
   }) : super(key: key);
 
   @override
@@ -19,115 +21,66 @@ class ExpandableText extends StatefulWidget {
 }
 
 class _ExpandableTextState extends State<ExpandableText> {
-  bool _isExpanded = false;
-  bool _isExpandable = false;
+  /// More than fits in the collapsed lines; laying out the rest is wasted.
+  static const _collapsedLength = 1000;
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checkIfExpandable();
-    });
+  bool _isExpanded = false;
+
+  TextSpan get _span {
+    final text = widget.text;
+    return TextSpan(
+      children: [
+        if (widget.title != null)
+          TextSpan(
+            text: widget.title,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+        TextSpan(
+          text: _isExpanded || text.length <= _collapsedLength
+              ? text
+              : text.substring(0, _collapsedLength),
+        ),
+      ],
+    );
   }
 
-  void _checkIfExpandable() {
-    final span = TextSpan(text: widget.text, style: widget.style);
-    final tp = TextPainter(
-      text: span,
+  bool _exceeds(BuildContext context, double maxWidth) {
+    if (widget.text.length > _collapsedLength) return true;
+    final painter = TextPainter(
+      text: TextSpan(
+        style: DefaultTextStyle.of(context).style.merge(widget.style),
+        children: [_span],
+      ),
       maxLines: widget.maxLines,
-      textDirection: TextDirection.ltr,
-    );
-    tp.layout(maxWidth: MediaQuery.of(context).size.width - 100);
-
-    if (tp.didExceedMaxLines) {
-      setState(() {
-        _isExpandable = true;
-      });
-    }
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: maxWidth);
+    final exceeds = painter.didExceedMaxLines;
+    painter.dispose();
+    return exceeds;
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.isRichText) {
-      return _buildRichText();
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AnimatedSize(
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeInOut,
-          alignment: Alignment.topLeft,
-          child: Text(
-            widget.text,
-            style: widget.style,
-            maxLines: _isExpanded ? null : widget.maxLines,
-            overflow: _isExpanded ? null : TextOverflow.ellipsis,
-          ),
-        ),
-        if (_isExpandable) _buildButton(),
-      ],
-    );
-  }
-
-  Widget _buildRichText() {
-    final List<InlineSpan> children = [];
-    final regex = RegExp(r'\*(.*?)\*');
-    final matches = regex.allMatches(widget.text);
-
-    int currentIndex = 0;
-    for (final match in matches) {
-      if (match.start > currentIndex) {
-        children.add(
-          TextSpan(
-            text: widget.text.substring(currentIndex, match.start),
-          ),
-        );
-      }
-
-      children.add(
-        TextSpan(
-          text: match.group(1),
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      );
-
-      currentIndex = match.end;
-    }
-
-    if (currentIndex < widget.text.length) {
-      children.add(TextSpan(
-        text: widget.text.substring(currentIndex),
-      ));
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AnimatedSize(
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeInOut,
-          alignment: Alignment.topLeft,
-          child: RichText(
-            maxLines: _isExpanded ? null : widget.maxLines,
-            overflow:
-                _isExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
-            text: TextSpan(
-              children: children,
-              style: widget.style ??
-                  const TextStyle(
-                    fontSize: 14.0,
-                    height: 22 / 14,
-                    color: Colors.black,
-                  ),
+    return LayoutBuilder(
+      builder: (context, constraints) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AnimatedSize(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeInOut,
+            alignment: Alignment.topLeft,
+            child: Text.rich(
+              _span,
+              style: widget.style,
+              maxLines: _isExpanded ? null : widget.maxLines,
+              overflow: _isExpanded ? null : TextOverflow.ellipsis,
             ),
           ),
-        ),
-        if (_isExpandable) _buildButton(),
-      ],
+          if (_isExpanded || _exceeds(context, constraints.maxWidth))
+            _buildButton(),
+        ],
+      ),
     );
   }
 
@@ -135,11 +88,7 @@ class _ExpandableTextState extends State<ExpandableText> {
     return Container(
       transform: Matrix4.translationValues(-12, 0, 0),
       child: TextButton(
-        onPressed: () {
-          setState(() {
-            _isExpanded = !_isExpanded;
-          });
-        },
+        onPressed: () => setState(() => _isExpanded = !_isExpanded),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

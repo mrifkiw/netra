@@ -1,3 +1,37 @@
+# 0.2.0
+
+**Breaking**
+
+* Requests are kept as a summary by default. Use `networkCapture: NetraNetworkCapture.full` for the query, headers and bodies.
+* `logs` is now a `NetraLogs`. Use `clear()` instead of setting `logs.value`. Listeners are told once per frame, not on every entry.
+* `NavigatorNetraEntry` keeps route names and arguments, not the routes.
+* `ignorePassword` now works. It had no effect before, so debug and profile builds no longer ask for the password unless you set it to `false`.
+* `network()` no longer adds each part of a request as an extra log entry.
+* Needs Flutter 3.16 and Dart 3.2.
+
+**Added**
+
+* `NetraRedactor` hides secrets before anything is stored.
+* `enabled`, `maxContentLength`, `lock()`, `unlock()` and `isLocked`, and a lock button in the console.
+* Failed requests show their reason and duration.
+
+**Faster**
+
+* Bodies are formatted only when a request is opened, and lists are searched only when you search.
+* Adding an entry no longer copies the whole list.
+
+**Fixed**
+
+* A full log dropped the newest entry instead of the oldest.
+* The password screen could not be closed, and showed the password as you typed.
+* The console stayed unlocked until the app restarted.
+* Requests and closed pages were kept in memory.
+* Logging while widgets were being built could break the open console.
+* An opened log entry closed, or another one opened, when a new entry arrived.
+* `*` was removed from storage values, and long route names overflowed.
+* Copy cURL failed on bodies that are not JSON.
+* The ten-tap gesture worked only once.
+
 # 0.1.0
 
 * Forked from [Logarte](https://github.com/kamranbekirovyz/logarte) 1.6.0 and renamed to Netra. Behaviour is unchanged.

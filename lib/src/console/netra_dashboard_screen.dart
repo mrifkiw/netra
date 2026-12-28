@@ -93,9 +93,10 @@ class _NetraDashboardScreenState extends State<NetraDashboardScreen> {
           body: NestedScrollView(
             headerSliverBuilder: (context, innerBoxIsScrolled) {
               return [
-                ValueListenableBuilder<List<NetraEntry>>(
-                  valueListenable: widget.instance.logs,
-                  builder: (context, logsValue, _) {
+                ListenableBuilder(
+                  listenable: widget.instance.logs,
+                  builder: (context, _) {
+                    final logs = widget.instance.logs;
                     return SliverAppBar(
                       floating: true,
                       snap: true,
@@ -135,11 +136,21 @@ class _NetraDashboardScreenState extends State<NetraDashboardScreen> {
                           ),
                         IconButton(
                           onPressed: () {
-                            widget.instance.logs.value = [];
+                            widget.instance.clear();
                           },
                           icon: const Icon(Icons.delete_forever_rounded),
                           tooltip: 'Clear All Logs',
                         ),
+                        if (widget.instance.password != null &&
+                            !widget.instance.ignorePassword)
+                          IconButton(
+                            onPressed: () {
+                              widget.instance.lock();
+                              Navigator.of(context).pop();
+                            },
+                            icon: const Icon(Icons.lock_rounded),
+                            tooltip: 'Lock Console',
+                          ),
                         const SizedBox(width: 12),
                       ],
                       bottom: TabBar(
@@ -151,27 +162,25 @@ class _NetraDashboardScreenState extends State<NetraDashboardScreen> {
                         tabs: [
                           Tab(
                             icon: const Icon(Icons.list_alt_rounded),
-                            text: 'All (${logsValue.length})',
+                            text: 'All (${logs.length})',
                           ),
                           Tab(
                             icon: const Icon(Icons.bug_report_rounded),
-                            text:
-                                'Logging (${logsValue.whereType<PlainNetraEntry>().length})',
+                            text: 'Logging (${logs.count(NetraType.plain)})',
                           ),
                           Tab(
                             icon: const Icon(Icons.public),
-                            text:
-                                'Network (${logsValue.whereType<NetworkNetraEntry>().length})',
+                            text: 'Network (${logs.count(NetraType.network)})',
                           ),
                           Tab(
                             icon: const Icon(Icons.save_as_rounded),
                             text:
-                                'Database (${logsValue.whereType<DatabaseNetraEntry>().length})',
+                                'Database (${logs.count(NetraType.database)})',
                           ),
                           Tab(
                             icon: const Icon(Icons.navigation_rounded),
                             text:
-                                'Navigation (${logsValue.whereType<NavigatorNetraEntry>().length})',
+                                'Navigation (${logs.count(NetraType.navigation)})',
                           ),
                           if (widget.instance.customTab != null)
                             const Tab(
@@ -185,37 +194,31 @@ class _NetraDashboardScreenState extends State<NetraDashboardScreen> {
                 ),
               ];
             },
-            // To rebuild the list when the logs list gets modified
-            body: ValueListenableBuilder(
-              valueListenable: widget.instance.logs,
-              builder: (context, values, child) {
-                return TabBarView(
-                  children: [
-                    _List<NetraEntry>(
-                      instance: widget.instance,
-                      controller: _controller,
-                    ),
-                    _List<PlainNetraEntry>(
-                      instance: widget.instance,
-                      controller: _controller,
-                    ),
-                    _List<NetworkNetraEntry>(
-                      instance: widget.instance,
-                      controller: _controller,
-                    ),
-                    _List<DatabaseNetraEntry>(
-                      instance: widget.instance,
-                      controller: _controller,
-                    ),
-                    _List<NavigatorNetraEntry>(
-                      instance: widget.instance,
-                      controller: _controller,
-                    ),
-                    if (widget.instance.customTab != null)
-                      widget.instance.customTab!,
-                  ],
-                );
-              },
+            body: TabBarView(
+              children: [
+                _List<NetraEntry>(
+                  instance: widget.instance,
+                  controller: _controller,
+                ),
+                _List<PlainNetraEntry>(
+                  instance: widget.instance,
+                  controller: _controller,
+                ),
+                _List<NetworkNetraEntry>(
+                  instance: widget.instance,
+                  controller: _controller,
+                ),
+                _List<DatabaseNetraEntry>(
+                  instance: widget.instance,
+                  controller: _controller,
+                ),
+                _List<NavigatorNetraEntry>(
+                  instance: widget.instance,
+                  controller: _controller,
+                ),
+                if (widget.instance.customTab != null)
+                  widget.instance.customTab!,
+              ],
             ),
           ),
         ),
@@ -239,29 +242,28 @@ class _List<T extends NetraEntry> extends StatefulWidget {
 }
 
 class _ListState<T extends NetraEntry> extends State<_List<T>> {
-  final ScrollController _scrollController = ScrollController();
+  /// Built rows, forgotten together with their entries.
+  final _rows = Expando<Widget>();
 
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
+  List<NetraEntry> _visibleEntries() {
+    final all = widget.instance.logs.value;
+    final search = widget.controller.text.trim().toLowerCase();
+    // Preparing search text is costly, so only do it for an actual search.
+    if (search.isEmpty) {
+      return T == NetraEntry ? all : all.whereType<T>().toList();
+    }
+    return [
+      for (final entry in all)
+        if (entry is T && entry.searchText.contains(search)) entry,
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
-    final List<NetraEntry> logs = T == NetraEntry
-        ? widget.instance.logs.value
-        : widget.instance.logs.value.whereType<T>().toList();
-
-    return AnimatedBuilder(
-      animation: widget.controller,
+    return ListenableBuilder(
+      listenable: Listenable.merge([widget.instance.logs, widget.controller]),
       builder: (_, __) {
-        final String search = widget.controller.text.toLowerCase();
-        final List<NetraEntry> filtered = logs.where((log) {
-          return log.contents.any(
-            (content) => content.toLowerCase().contains(search),
-          );
-        }).toList();
+        final filtered = _visibleEntries();
 
         return CustomScrollView(
           slivers: [
@@ -289,18 +291,28 @@ class _ListState<T extends NetraEntry> extends State<_List<T>> {
             ),
             SliverPadding(
               padding: const EdgeInsets.only(bottom: 32, top: 8),
-              sliver: SliverList.separated(
+              sliver: SliverList.builder(
                 itemCount: filtered.length,
-                itemBuilder: (context, index) {
-                  final NetraEntry entry = filtered[index];
-
-                  return NetraEntryItem(
-                    entry,
-                    instance: widget.instance,
+                // Keeps an opened entry open when new ones arrive above it.
+                findChildIndexCallback: (key) {
+                  final index = filtered.indexOf(
+                    (key as ObjectKey).value! as NetraEntry,
                   );
+                  return index < 0 ? null : index;
                 },
-                separatorBuilder: (context, index) {
-                  return const Divider(height: 0.0);
+                itemBuilder: (context, index) {
+                  final entry = filtered[index];
+
+                  // The same widget again lets Flutter skip a row that has not
+                  // changed.
+                  return _rows[entry] ??= Column(
+                    key: ObjectKey(entry),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      NetraEntryItem(entry, instance: widget.instance),
+                      const Divider(height: 0.0),
+                    ],
+                  );
                 },
               ),
             ),

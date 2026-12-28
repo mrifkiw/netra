@@ -7,6 +7,7 @@ Netra (Sanskrit for "eye") is a fork of [Logarte](https://github.com/kamranbekir
 ## 📦 Features
 - 🚀 **In-app console**: Monitor your app inside your app
 - 🔒 **Access control**: Optional password protection
+- 🙈 **Redaction**: Passwords and tokens are hidden before anything is stored
 - 📡 **Network inspector**: Track API calls and responses
 - 📁 **Storage monitor**: Track local storage operations
 - 📤 **Copy & export**: Share debug logs with your team
@@ -41,8 +42,11 @@ final Netra netra = Netra(
     // Protect with password
     password: '1234',
     
-    // Skip password in debug mode
+    // Skip password in debug mode (default: skipped unless in release mode)
     ignorePassword: kDebugMode,
+
+    // Turn everything off, for example in production (default is true)
+    enabled: true,
 
     // Share network request
     onShare: (String content) {
@@ -84,7 +88,7 @@ This will attach the floating button when in debug mode.
 
 #### Without the floating button
 
-There are two other ways to open the console. Set a password if anyone outside your team can reach it: logs can contain tokens and personal data, and Netra does not redact them yet.
+There are two other ways to open the console. Set a password if anyone outside your team can reach it: Netra hides common secrets, but logs can still contain personal data.
 
 ##### Hidden gesture trigger
 
@@ -117,6 +121,14 @@ dio.interceptors.add(NetraDioInterceptor(netra));
 
 That's it? Yes, that's it. Now, all the network requests will be logged in both the debug and the graphical console.
 
+By default Netra keeps a summary: method, URL without its query, status, time and size. To keep the query, headers and bodies too, with secrets hidden:
+
+```dart
+final Netra netra = Netra(
+  networkCapture: NetraNetworkCapture.full,
+);
+```
+
 #### With other HTTP clients
 
 
@@ -133,6 +145,19 @@ netra.network(
     statusCode: response.statusCode,
     headers: response.headers,
     body: response.body,
+  ),
+);
+```
+
+### Hide sensitive data
+
+Netra hides values before it stores them, so search, copy, cURL and export never see them. It recognises common key names, such as `password`, `access_token` and `Authorization`, and sign-in tokens inside text. It cannot recognise personal data by itself, so add your own:
+
+```dart
+final Netra netra = Netra(
+  redactor: NetraRedactor(
+    keys: ['email', 'phone'],
+    patterns: [RegExp(r'\b\d{16}\b')],
   ),
 );
 ```

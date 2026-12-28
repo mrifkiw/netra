@@ -1,8 +1,6 @@
-import 'package:flutter/widgets.dart';
 import 'package:netra/src/extensions/entry_extensions.dart';
 import 'package:netra/src/extensions/object_extensions.dart';
-import 'package:netra/src/extensions/route_extensions.dart';
-import 'package:netra/src/extensions/string_extensions.dart';
+import 'package:netra/src/models/netra_network_capture.dart';
 import 'package:netra/src/models/netra_type.dart';
 import 'package:netra/src/models/navigation_action.dart';
 
@@ -14,9 +12,12 @@ abstract class NetraEntry {
 
   DateTime get date => _date;
   String get timeFormatted =>
-      '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}:${date.second}';
+      '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}:${date.second.toString().padLeft(2, '0')}';
 
   List<String> get contents;
+
+  /// [contents] ready for a search, prepared the first time it is needed.
+  late final String searchText = contents.join('\n').toLowerCase();
 }
 
 class PlainNetraEntry extends NetraEntry {
@@ -41,48 +42,39 @@ class PlainNetraEntry extends NetraEntry {
 }
 
 class NavigatorNetraEntry extends NetraEntry {
-  final Route<dynamic>? route;
-  final Route<dynamic>? previousRoute;
+  /// Names only: keeping the route itself would keep its closed page in
+  /// memory.
+  final String routeName;
+  final String? previousRouteName;
   final NavigationAction action;
 
+  /// The route's arguments as they were logged, with secrets hidden.
+  final Object? arguments;
+
   NavigatorNetraEntry({
-    required this.route,
-    required this.previousRoute,
+    required this.routeName,
+    required this.previousRouteName,
     required this.action,
+    this.arguments,
   }) : super(NetraType.navigation);
+
+  /// Such as `PUSH to "/home"`.
+  String get message => previousRouteName != null &&
+          action == NavigationAction.pop
+      ? '$action from "$routeName" to "$previousRouteName"'
+      : '$action to "$routeName"';
 
   @override
   List<String> get contents => [
-        if (route?.settings.name != null) route!.settings.name!,
-        if (route?.settings.arguments != null)
-          route!.settings.arguments.toString(),
+        routeName,
+        if (previousRouteName != null) previousRouteName!,
         action.name,
-        if (previousRoute != null && previousRoute!.settings.name != null)
-          previousRoute!.settings.name!,
-        if (previousRoute != null && previousRoute!.settings.arguments != null)
-          previousRoute!.settings.arguments.toString(),
+        if (arguments != null) arguments.toString(),
       ];
 
   @override
-  String toString() {
-    final routeName = route?.routeName ?? 'unknown';
-    final previousRouteName = previousRoute?.routeName;
-
-    String actionText;
-    if (previousRoute != null && action == NavigationAction.pop) {
-      actionText = '$action from "$routeName" to "$previousRouteName"';
-    } else {
-      actionText = '$action to "$routeName"';
-    }
-
-    final buffer = StringBuffer('[NAVIGATION]\n$actionText');
-
-    if (route?.settings.arguments != null) {
-      buffer.write('\nARGS: ${route!.settings.arguments}');
-    }
-
-    return buffer.toString();
-  }
+  String toString() =>
+      '[NAVIGATION]\n$message${arguments == null ? '' : '\nARGS: $arguments'}';
 }
 
 class DatabaseNetraEntry extends NetraEntry {
@@ -113,9 +105,13 @@ class NetworkNetraEntry extends NetraEntry {
   final NetworkRequestNetraEntry request;
   final NetworkResponseNetraEntry response;
 
+  /// How much of the request was kept.
+  final NetraNetworkCapture capture;
+
   NetworkNetraEntry({
     required this.request,
     required this.response,
+    this.capture = NetraNetworkCapture.full,
   }) : super(NetraType.network);
 
   @override
@@ -126,6 +122,7 @@ class NetworkNetraEntry extends NetraEntry {
         if (request.body != null) request.body.toString(),
         if (request.sentAt != null) request.sentAt.toString(),
         if (response.statusCode != null) response.statusCode.toString(),
+        if (response.error != null) response.error!,
         if (response.headers != null) response.headers!.toString(),
         if (response.body != null) response.body.toString(),
         if (response.receivedAt != null) response.receivedAt.toString(),
@@ -133,17 +130,22 @@ class NetworkNetraEntry extends NetraEntry {
 
   @override
   String toString() {
-    final duration = asReadableDuration;
-    final size = response.body?.toString().asReadableSize ?? '0B';
-    final statusText = response.statusCode != null
-        ? '${response.statusCode} ${_getStatusText(response.statusCode!)}'
-        : 'No Response';
+    final summary = '[NETWORK] ${request.method} ${request.url}\n'
+        'STATUS: $statusLabel • $asReadableDuration'
+        '${asReadableSize == null ? '' : ' • $asReadableSize'}';
+    if (capture == NetraNetworkCapture.summary) return summary;
 
-    return '''[NETWORK] ${request.method} ${request.url}
-STATUS: $statusText • $duration • $size
+    return '''$summary
 HEADERS: ${request.headers.prettyJson}
 BODY: ${request.body.prettyJson}
 RESPONSE: ${response.body.prettyJson}''';
+  }
+
+  /// Such as `200 OK`, or the reason when there was no response.
+  String get statusLabel {
+    final code = response.statusCode;
+    if (code == null) return response.error ?? 'No Response';
+    return '$code ${_getStatusText(code)}';
   }
 
   String _getStatusText(int code) {
@@ -176,10 +178,18 @@ class NetworkResponseNetraEntry {
   final Object? body;
   final DateTime? receivedAt;
 
+  /// Why there is no usable response, such as `connectionTimeout`.
+  final String? error;
+
+  /// Size of the body in bytes, when known.
+  final int? size;
+
   NetworkResponseNetraEntry({
     required this.statusCode,
     required this.headers,
     required this.body,
     this.receivedAt,
+    this.error,
+    this.size,
   });
 }
