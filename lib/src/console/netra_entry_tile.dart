@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_colors.dart';
 import 'package:netra/src/console/netra_entry_details_screen.dart';
+import 'package:netra/src/console/netra_icon_seat.dart';
 import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/extensions/entry_extensions.dart';
 import 'package:netra/src/models/navigation_action.dart';
@@ -88,11 +89,24 @@ class NetraEntryTile extends StatelessWidget {
       color: colors.onSurfaceVariant,
       fontFeatures: netraTabular,
     );
-    final label = small.copyWith(
-      fontSize: 11,
-      height: 20 / 11,
-      letterSpacing: 0,
-      fontWeight: FontWeight.w700,
+    final isLarge = MediaQuery.textScalerOf(context).scale(10) > 13;
+    final tagText = Text(
+      tag,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: small.copyWith(
+        color: entry is PlainNetraEntry ? alert : null,
+        letterSpacing: 0,
+        fontWeight: FontWeight.w700,
+      ),
+    );
+    final detailsText = Text(
+      [entry.timeFormatted, ...details].join(' · '),
+      // The server's name comes last, so that is what a narrow screen cuts
+      // off.
+      maxLines: isLarge ? 2 : 1,
+      overflow: TextOverflow.ellipsis,
+      style: small,
     );
 
     return MergeSemantics(
@@ -115,19 +129,8 @@ class NetraEntryTile extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  width: MediaQuery.textScalerOf(context).scale(50),
-                  child: Text(
-                    tag,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.fade,
-                    style: entry is PlainNetraEntry && alert != null
-                        ? label.copyWith(color: alert)
-                        : label,
-                  ),
-                ),
-                const SizedBox(width: 8),
+                NetraIconSeat(NetraIcon.of(entry)),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -143,17 +146,21 @@ class NetraEntryTile extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        [entry.timeFormatted, ...details].join(' · '),
-                        // The server's name comes last, so that is what a
-                        // narrow screen cuts off.
-                        maxLines:
-                            MediaQuery.textScalerOf(context).scale(10) > 13
-                                ? 2
-                                : 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: small,
-                      ),
+                      // Large text needs the whole width for each.
+                      if (isLarge) ...[
+                        tagText,
+                        detailsText,
+                      ] else
+                        Row(
+                          children: [
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 96),
+                              child: tagText,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(child: detailsText),
+                          ],
+                        ),
                     ],
                   ),
                 ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_colors.dart';
+import 'package:netra/src/console/netra_icon_seat.dart';
 import 'package:netra/src/console/netra_section.dart';
 import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/extensions/entry_extensions.dart';
@@ -59,7 +60,9 @@ class _NetraEntryDetailsScreenState extends State<NetraEntryDetailsScreen> {
       builder: (context) => Scaffold(
         appBar: AppBar(
           leading: const BackButton(),
-          title: Text(_title()),
+          // Narrow screens need the room for the title.
+          titleSpacing: 0,
+          title: NetraSeatTitle(NetraIcon.of(entry), _title()),
           actions: [
             IconButton(
               tooltip: strings.copyAll,

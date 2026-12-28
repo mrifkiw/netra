@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_entry_tile.dart';
 import 'package:netra/src/console/netra_export.dart';
+import 'package:netra/src/console/netra_icon_seat.dart';
 import 'package:netra/src/console/netra_live_values_screen.dart';
 import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/console/netra_strings.dart';
@@ -184,6 +185,13 @@ enum _Filter {
         logs => strings.logs,
         storage => strings.storage,
         navigation => strings.navigation,
+      };
+
+  /// Null for [all], which has no colour of its own.
+  NetraIcon? get icon => switch (this) {
+        all => null,
+        problems => NetraIcon.error,
+        _ => NetraIcon.ofType(type!),
       };
 
   (String, String) empty(NetraStrings strings) => switch (this) {
@@ -587,9 +595,27 @@ class _FilterChipState extends State<_FilterChip> {
   Widget build(BuildContext context) {
     final label = widget.value.label(widget.instance.strings);
     final count = _count ?? 0;
+    final icon = widget.value.icon;
     return ChoiceChip(
       showCheckmark: false,
-      label: Text(count == 0 ? label : '$label $count'),
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Builder(
+            builder: (context) => Icon(
+              icon?.data ?? Icons.list_rounded,
+              size: 18,
+              // Selected, it takes the text's colour, which every theme keeps
+              // readable on the chip.
+              color: _isSelected || icon == null
+                  ? DefaultTextStyle.of(context).style.color
+                  : icon.toneOf(context).icon,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(count == 0 ? label : '$label $count'),
+        ],
+      ),
       selected: _isSelected,
       onSelected: (_) => widget.filter.value = widget.value,
     );

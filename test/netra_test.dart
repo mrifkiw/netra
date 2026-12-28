@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netra/netra.dart';
+import 'package:netra/src/console/netra_icon_seat.dart';
 import 'package:netra/src/console/netra_theme.dart';
 import 'package:netra/src/extensions/entry_extensions.dart';
 
@@ -716,6 +718,79 @@ void main() {
       await tester.pumpAndSettle();
       expect(netra.isOverlayAttached, isFalse);
       expect(find.byType(NetraDashboardScreen), findsOneWidget);
+    });
+
+    testWidgets('each kind and level has its icon, and its tag as text',
+        (tester) async {
+      Future<void> check(Netra netra, String tag, NetraIcon icon) async {
+        await tester.pumpWidget(MaterialApp(
+          key: UniqueKey(),
+          home: NetraDashboardScreen(netra),
+        ));
+        expect(find.text(tag), findsOneWidget);
+        expect(tester.widget<NetraIconSeat>(find.byType(NetraIconSeat)).icon,
+            icon);
+        final row = find.byType(NetraIconSeat);
+        expect(tester.getSize(row), const Size.square(36));
+        expect(find.descendant(of: row, matching: find.byIcon(icon.data)),
+            findsOneWidget);
+
+        await tester.tap(find.text(tag));
+        await tester.pumpAndSettle();
+        final title = find.byType(NetraIconSeat);
+        expect(tester.widget<NetraIconSeat>(title).icon, icon);
+        expect(tester.getSize(title), const Size.square(44));
+      }
+
+      for (final (level, tag, icon) in [
+        (NetraLevel.debug, 'DEBUG', NetraIcon.logs),
+        (NetraLevel.info, 'LOG', NetraIcon.logs),
+        (NetraLevel.warning, 'WARN', NetraIcon.warning),
+        (NetraLevel.error, 'ERROR', NetraIcon.error),
+      ]) {
+        await check(build()..log('hello', level: level), tag, icon);
+      }
+      await check(build()..database(target: 'a', value: 1, source: 'b'), 'DB',
+          NetraIcon.storage);
+
+      final failed = build();
+      await tester.runAsync(() => send(failed, fails: true));
+      await check(failed, 'POST', NetraIcon.network);
+
+      final moved = build();
+      await pumpApp(tester, observed: moved);
+      await check(moved, 'NAV', NetraIcon.navigation);
+    });
+
+    testWidgets('filter icons have the colour of their kind, or of the text',
+        (tester) async {
+      for (final custom in [null, ThemeData.light(), ThemeData.dark()]) {
+        await tester.pumpWidget(MaterialApp(
+          key: UniqueKey(),
+          home: NetraDashboardScreen(Netra(
+            theme: custom == null ? null : (_) => custom,
+            disableDebugConsoleLogs: true,
+          )),
+        ));
+        final icon = find.byIcon(NetraIcon.network.data);
+        final context = tester.element(find.text('Network'));
+        expect(tester.widget<Icon>(icon).color,
+            NetraColors.of(context).network.icon);
+
+        await tester.tap(find.text('Network'));
+        await tester.pumpAndSettle();
+        final color = tester
+            .widget<Icon>(find.descendant(
+              of: find.byType(ChoiceChip),
+              matching: icon,
+            ))
+            .color;
+        final text = tester.renderObject<RenderParagraph>(find.text('Network'));
+        expect(color, text.text.style!.color);
+        if (custom == null) {
+          expect(color, NetraTheme.light.colorScheme.onPrimary);
+        }
+      }
     });
   });
 

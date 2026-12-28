@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:netra/src/console/netra_icon_seat.dart';
 import 'package:netra/src/console/netra_section.dart';
 import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/extensions/object_extensions.dart';
@@ -24,6 +25,7 @@ class NetraLiveValuesScreen extends StatelessWidget {
         body: ListView.builder(
           itemCount: inspectors.length,
           itemBuilder: (context, index) => ListTile(
+            leading: const NetraIconSeat(NetraIcon.live),
             title: Text(inspectors[index].name),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => Navigator.of(context).push<void>(
