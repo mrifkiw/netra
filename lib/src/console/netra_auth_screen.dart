@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_dashboard_screen.dart';
+import 'package:netra/src/console/netra_effects.dart';
 import 'package:netra/src/console/netra_gradients.dart';
 import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/console/netra_theme.dart';
@@ -23,6 +24,7 @@ class _NetraAuthScreenState extends State<NetraAuthScreen> {
   final FocusNode _focus = FocusNode();
   bool _isObscured = true;
   bool _isWrong = false;
+  int _wrongs = 0;
 
   @override
   void initState() {
@@ -64,53 +66,56 @@ class _NetraAuthScreenState extends State<NetraAuthScreen> {
                       header: true,
                       child: Text(
                         strings.passwordTitle,
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineSmall!
-                            .copyWith(
-                              color: NetraGradient.samudraBulir
-                                  .foregroundOf(context),
-                            ),
+                        style:
+                            Theme.of(context).textTheme.headlineSmall!.copyWith(
+                                  color: NetraGradient.samudraBulir
+                                      .foregroundOf(context),
+                                ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 24),
-                  TextField(
-                    controller: _controller,
-                    focusNode: _focus,
-                    autofocus: true,
-                    obscureText: _isObscured,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    textInputAction: TextInputAction.go,
-                    onChanged: (_) {
-                      if (_isWrong) setState(() => _isWrong = false);
-                    },
-                    onSubmitted: (_) => _submit(),
-                    decoration: InputDecoration(
-                      labelText: strings.password,
-                      errorText: _isWrong ? strings.wrongPassword : null,
-                      suffixIcon: IconButton(
-                        tooltip: _isObscured
-                            ? strings.showPassword
-                            : strings.hidePassword,
-                        onPressed: () =>
-                            setState(() => _isObscured = !_isObscured),
-                        icon: Icon(
-                          _isObscured
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
+                  NetraRounds.shake(
+                    count: _wrongs,
+                    child: TextField(
+                      controller: _controller,
+                      focusNode: _focus,
+                      autofocus: true,
+                      obscureText: _isObscured,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textInputAction: TextInputAction.go,
+                      onChanged: (_) {
+                        if (_isWrong) setState(() => _isWrong = false);
+                      },
+                      onSubmitted: (_) => _submit(),
+                      decoration: InputDecoration(
+                        labelText: strings.password,
+                        errorText: _isWrong ? strings.wrongPassword : null,
+                        suffixIcon: IconButton(
+                          tooltip: _isObscured
+                              ? strings.showPassword
+                              : strings.hidePassword,
+                          onPressed: () =>
+                              setState(() => _isObscured = !_isObscured),
+                          icon: Icon(
+                            _isObscured
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                          ),
                         ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: _submit,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(48, 52),
+                  NetraPress(
+                    child: FilledButton(
+                      onPressed: _submit,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(48, 52),
+                      ),
+                      child: Text(strings.unlock),
                     ),
-                    child: Text(strings.unlock),
                   ),
                 ],
               ),
@@ -123,7 +128,10 @@ class _NetraAuthScreenState extends State<NetraAuthScreen> {
 
   void _submit() {
     final isRight = widget.instance.unlock(_controller.text);
-    setState(() => _isWrong = !isRight);
+    setState(() {
+      _isWrong = !isRight;
+      if (!isRight) _wrongs++;
+    });
     if (isRight) return;
     _controller.selection = TextSelection(
       baseOffset: 0,

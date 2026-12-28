@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:netra/src/console/netra_effects.dart';
 import 'package:netra/src/console/netra_json_tree.dart';
 import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/netra.dart';
@@ -72,10 +73,11 @@ class NetraSection {
         if (text == null)
           const SizedBox(height: 48)
         else
-          IconButton(
+          NetraCopyButton(
+            instance: instance,
             tooltip: '${strings.copy}: $title',
-            onPressed: () => netraCopy(context, instance, text!),
-            icon: const Icon(Icons.copy_rounded, size: 18),
+            text: () => text!,
+            size: 18,
           ),
       ],
     );
@@ -87,34 +89,38 @@ class NetraSection {
           child: isCode ? header : netraReadable(header),
         ),
       ),
-      if (tree != null && !showsText)
-        NetraJsonTree(tree, key: ValueKey(title), instance: instance)
-      else
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          sliver: text == null
-              ? SliverToBoxAdapter(
-                  child: Text(
-                    strings.empty,
-                    style: body.copyWith(color: colors.onSurfaceVariant),
-                  ),
-                )
-              : SliverList.builder(
-                  itemCount: _parts.length,
-                  itemBuilder: (_, index) {
-                    final part = Text(
-                      _parts[index],
-                      style: (isCode
-                              ? netraCode(theme)
-                              : body.copyWith(height: 1.45))
-                          .copyWith(
-                        color: isError ? colors.error : colors.onSurface,
+      NetraFade(
+        // The section too, as another one can take its place.
+        trigger: (this, showsText),
+        isSliver: true,
+        child: tree != null && !showsText
+            ? NetraJsonTree(tree, key: ValueKey(title), instance: instance)
+            : SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: text == null
+                    ? SliverToBoxAdapter(
+                        child: Text(
+                          strings.empty,
+                          style: body.copyWith(color: colors.onSurfaceVariant),
+                        ),
+                      )
+                    : SliverList.builder(
+                        itemCount: _parts.length,
+                        itemBuilder: (_, index) {
+                          final part = Text(
+                            _parts[index],
+                            style: (isCode
+                                    ? netraCode(theme)
+                                    : body.copyWith(height: 1.45))
+                                .copyWith(
+                              color: isError ? colors.error : colors.onSurface,
+                            ),
+                          );
+                          return isCode ? part : netraReadable(part);
+                        },
                       ),
-                    );
-                    return isCode ? part : netraReadable(part);
-                  },
-                ),
-        ),
+              ),
+      ),
     ];
   }
 

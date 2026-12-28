@@ -88,7 +88,9 @@ abstract final class NetraTheme {
     required NetraGradient empty,
   }) {
     const shape = RoundedRectangleBorder(borderRadius: NetraRadius.control);
-    const label = TextStyle(fontSize: 14, fontWeight: FontWeight.w500);
+    // For its text styles, which know the platform's font.
+    final base = ThemeData(useMaterial3: true, colorScheme: scheme);
+    final label = base.textTheme.labelLarge!;
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
@@ -101,7 +103,7 @@ abstract final class NetraTheme {
         foregroundColor: scheme.onSurface,
         elevation: 0,
         scrolledUnderElevation: 0,
-        titleTextStyle: TextStyle(
+        titleTextStyle: base.textTheme.titleLarge!.copyWith(
           color: scheme.onSurface,
           fontSize: 20,
           fontWeight: FontWeight.w600,

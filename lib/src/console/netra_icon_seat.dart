@@ -70,31 +70,71 @@ class NetraIconSeat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = icon.toneOf(context);
     final gradient = this.gradient;
     final onGradient = gradient?.foregroundOf(context);
-    final child = Icon(
-      icon.data,
-      size: (size * 5 / 9).roundToDouble(),
-      color: onGradient ?? tone.icon,
-    );
+    final iconSize = (size * 5 / 9).roundToDouble();
+    if (gradient == null || onGradient == null) {
+      final tone = icon.toneOf(context);
+      return CustomPaint(
+        size: Size.square(size),
+        painter: _SeatPainter(icon.data, iconSize, tone),
+      );
+    }
     return ExcludeSemantics(
       child: SizedBox.square(
         dimension: size,
-        child: gradient != null && onGradient != null
-            ? NetraGradientBox(
-                gradient,
-                borderRadius: BorderRadius.circular(size / 2),
-                child: child,
-              )
-            : DecoratedBox(
-                decoration:
-                    BoxDecoration(color: tone.seat, shape: BoxShape.circle),
-                child: child,
-              ),
+        child: NetraGradientBox(
+          gradient,
+          borderRadius: BorderRadius.circular(size / 2),
+          child: Icon(icon.data, size: iconSize, color: onGradient),
+        ),
       ),
     );
   }
+}
+
+/// Every row has a seat, and an `Icon` in a decorated box takes several times
+/// as long to build.
+class _SeatPainter extends CustomPainter {
+  const _SeatPainter(this.icon, this.iconSize, this.tone);
+
+  final IconData icon;
+  final double iconSize;
+  final NetraTone tone;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    canvas.drawCircle(
+      center,
+      size.shortestSide / 2,
+      Paint()..color = tone.seat,
+    );
+    final glyph = TextPainter(
+      text: TextSpan(
+        text: String.fromCharCode(icon.codePoint),
+        style: TextStyle(
+          inherit: false,
+          color: tone.icon,
+          fontSize: iconSize,
+          height: 1,
+          fontFamily: icon.fontFamily,
+          package: icon.fontPackage,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    glyph
+      ..paint(canvas, center - glyph.size.center(Offset.zero))
+      ..dispose();
+  }
+
+  @override
+  bool shouldRepaint(_SeatPainter old) =>
+      old.icon != icon ||
+      old.iconSize != iconSize ||
+      old.tone.icon != tone.icon ||
+      old.tone.seat != tone.seat;
 }
 
 /// The title of a page about one entry, with its seat.

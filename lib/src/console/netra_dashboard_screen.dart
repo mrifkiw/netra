@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:netra/src/console/netra_effects.dart';
 import 'package:netra/src/console/netra_empty_state.dart';
 import 'package:netra/src/console/netra_entry_details_screen.dart';
 import 'package:netra/src/console/netra_entry_tile.dart';
@@ -7,6 +8,7 @@ import 'package:netra/src/console/netra_export.dart';
 import 'package:netra/src/console/netra_gradients.dart';
 import 'package:netra/src/console/netra_icon_seat.dart';
 import 'package:netra/src/console/netra_live_values_screen.dart';
+import 'package:netra/src/console/netra_motion.dart';
 import 'package:netra/src/console/netra_panes.dart';
 import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/console/netra_strings.dart';
@@ -120,14 +122,17 @@ class _NetraDashboardScreenState extends State<NetraDashboardScreen> {
           ),
           details: ValueListenableBuilder(
             valueListenable: _chosen,
-            builder: (_, entry, __) => entry == null
-                ? NetraEmptyState(title: strings.noEntryChosen)
-                : NetraEntryDetailsScreen(
-                    entry,
-                    key: ObjectKey(entry),
-                    instance: instance,
-                    isPane: true,
-                  ),
+            builder: (_, entry, __) => NetraFade(
+              trigger: entry,
+              child: entry == null
+                  ? NetraEmptyState(title: strings.noEntryChosen)
+                  : NetraEntryDetailsScreen(
+                      entry,
+                      key: ObjectKey(entry),
+                      instance: instance,
+                      isPane: true,
+                    ),
+            ),
           ),
         ),
       ),
@@ -291,6 +296,7 @@ class _EntryListState extends State<_EntryList> {
 
   /// Built rows, forgotten together with their entries.
   final _rows = Expando<Widget>();
+  final _arrivals = NetraArrivals();
 
   List<NetraEntry> _shown = const [];
 
@@ -342,7 +348,10 @@ class _EntryListState extends State<_EntryList> {
   void _onLogs() {
     final waiting = _isAtTop ? null : _countWaiting();
     if (waiting == null) {
+      // Counted before the update forgets what was newest.
+      final arrived = _countWaiting() ?? 0;
       setState(_update);
+      _arrivals.add(_shown.take(arrived));
     } else if (waiting != _waiting) {
       setState(() => _waiting = waiting);
     }
@@ -397,12 +406,16 @@ class _EntryListState extends State<_EntryList> {
               final entry = _shown[index];
               // The same widget again lets Flutter skip a row that has not
               // changed.
-              return _rows[entry] ??= _EntryRow(
-                entry,
+              return _rows[entry] ??= NetraArrival(
                 key: ObjectKey(entry),
-                instance: widget.instance,
-                chosen: widget.chosen,
-                onOpen: widget.onOpen,
+                entry: entry,
+                arrivals: _arrivals,
+                child: _EntryRow(
+                  entry,
+                  instance: widget.instance,
+                  chosen: widget.chosen,
+                  onOpen: widget.onOpen,
+                ),
               );
             },
           ),
@@ -412,15 +425,19 @@ class _EntryListState extends State<_EntryList> {
             top: 8,
             left: 16,
             right: 16,
-            child: Center(
-              child: FilledButton.icon(
-                onPressed: _startOver,
-                style: FilledButton.styleFrom(
-                  minimumSize: netraButtonSize,
-                  elevation: 3,
+            child: NetraAppear(
+              child: Center(
+                child: NetraPress(
+                  child: FilledButton.icon(
+                    onPressed: _startOver,
+                    style: FilledButton.styleFrom(
+                      minimumSize: netraButtonSize,
+                      elevation: 3,
+                    ),
+                    icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                    label: Text(widget.instance.strings.newEntries(_waiting)),
+                  ),
                 ),
-                icon: const Icon(Icons.arrow_upward_rounded, size: 18),
-                label: Text(widget.instance.strings.newEntries(_waiting)),
               ),
             ),
           ),
@@ -506,10 +523,13 @@ class _EntryRowState extends State<_EntryRow> {
     return MergeSemantics(
       child: Semantics(
         selected: _isChosen,
-        child: ColoredBox(
-          color: _isChosen
-              ? Theme.of(context).colorScheme.secondaryContainer
-              : Colors.transparent,
+        child: AnimatedContainer(
+          duration: NetraMotion.of(context, NetraMotion.select),
+          curve: NetraMotion.curve,
+          color: Theme.of(context)
+              .colorScheme
+              .secondaryContainer
+              .withAlpha(_isChosen ? 255 : 0),
           // Keeps the touch and focus colours above the background.
           child: Material(type: MaterialType.transparency, child: tile),
         ),
@@ -729,7 +749,12 @@ class _FilterChipState extends State<_FilterChip> {
             ),
           ),
           const SizedBox(width: 6),
-          Text(count == 0 ? label : '$label $count'),
+          NetraFade(
+            trigger: count,
+            duration: NetraMotion.select,
+            pause: const Duration(seconds: 1),
+            child: Text(count == 0 ? label : '$label $count'),
+          ),
         ],
       ),
       selected: _isSelected,

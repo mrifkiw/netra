@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:netra/src/console/netra_colors.dart';
+import 'package:netra/src/console/netra_effects.dart';
 import 'package:netra/src/console/netra_motion.dart';
 import 'package:netra/src/console/netra_theme.dart';
 import 'package:netra/src/netra.dart';
@@ -160,14 +161,16 @@ class NetraMenuButton extends StatelessWidget {
           onPressed: () => _open(context),
           icon: Icon(icon),
         )
-      : FilledButton.tonalIcon(
-          onPressed: () => _open(context),
-          style: FilledButton.styleFrom(
-            minimumSize: netraButtonSize,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+      : NetraPress(
+          child: FilledButton.tonalIcon(
+            onPressed: () => _open(context),
+            style: FilledButton.styleFrom(
+              minimumSize: netraButtonSize,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+            ),
+            icon: Icon(icon, size: 20),
+            label: Text(label!),
           ),
-          icon: Icon(icon, size: 20),
-          label: Text(label!),
         );
 
   Future<void> _open(BuildContext context) async {

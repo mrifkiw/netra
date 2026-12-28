@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netra/netra.dart';
+import 'package:netra/src/console/netra_effects.dart';
 import 'package:netra/src/console/netra_empty_state.dart';
 import 'package:netra/src/console/netra_entry_details_screen.dart';
 import 'package:netra/src/console/netra_gradients.dart';
@@ -749,8 +750,8 @@ void main() {
             icon);
         final row = find.byType(NetraIconSeat);
         expect(tester.getSize(row), const Size.square(36));
-        expect(find.descendant(of: row, matching: find.byIcon(icon.data)),
-            findsOneWidget);
+        final tone = icon.toneOf(tester.element(row));
+        expect(row, paints..circle(color: tone.seat, radius: 18));
 
         await tester.tap(find.text(tag));
         await tester.pumpAndSettle();
@@ -908,7 +909,7 @@ void main() {
                 await tester.tap(find.text(filter));
                 await tester.pumpAndSettle();
                 expect(find.text(title), findsOneWidget);
-                expect(find.byIcon(NetraIcon.success.data),
+                expect(find.byType(NetraIconSeat),
                     filter == 'Problems' ? findsOneWidget : findsNothing);
               }
               await tester.enterText(find.byType(TextField), 'nothing ' * 9);
@@ -1466,6 +1467,122 @@ void main() {
       expect(find.text('Copied'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpAndSettle(const Duration(seconds: 3));
+    });
+  });
+
+  group('motion', () {
+    Widget app(Netra netra, {bool isReduced = false}) => MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: isReduced),
+            child: child!,
+          ),
+          home: NetraDashboardScreen(netra),
+        );
+
+    bool isTinted(WidgetTester tester, String text) {
+      final box = find.descendant(
+        of: find.ancestor(
+          of: find.text(text),
+          matching: find.byType(NetraArrival),
+        ),
+        matching: find.byType(ColoredBox),
+      );
+      if (box.evaluate().isEmpty) return false;
+      final color = tester.widget<ColoredBox>(box.first).color;
+      return color != color.withAlpha(0);
+    }
+
+    testWidgets('a new entry is tinted for a moment, a burst is not',
+        (tester) async {
+      final netra = build()..log('old');
+      await tester.pumpWidget(app(netra));
+      expect(isTinted(tester, 'old'), isFalse);
+
+      netra.log('new');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(isTinted(tester, 'new'), isTrue);
+      netra.log('soon after');
+      await tester.pump();
+      expect(isTinted(tester, 'soon after'), isFalse);
+      await tester.pumpAndSettle();
+      expect(isTinted(tester, 'new'), isFalse);
+
+      for (var i = 0; i < 100; i++) {
+        netra.log('burst $i');
+      }
+      await tester.pump();
+      await tester.pump();
+      expect(isTinted(tester, 'burst 99'), isFalse);
+
+      netra.log('later');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(isTinted(tester, 'later'), isTrue);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('less motion: nothing moves', (tester) async {
+      final netra = build()
+        ..log('old')
+        ..inspect('user', () => {'a': {'b': 1}});
+      await tester.pumpWidget(app(netra, isReduced: true));
+      netra.log('new');
+      await tester.pump();
+      await tester.pump();
+      expect(isTinted(tester, 'new'), isFalse);
+
+      final press = await tester.startGesture(
+        tester.getCenter(find.text('Tools')),
+      );
+      await tester.pump();
+      expect(
+        tester
+            .widget<AnimatedScale>(find.ancestor(
+              of: find.text('Tools'),
+              matching: find.byType(AnimatedScale),
+            ))
+            .scale,
+        1,
+      );
+      await press.cancel();
+      await openLive(tester, 'user');
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pump();
+      await tester.tap(find.text('a: {1}'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('b: 1'), findsOneWidget);
+    });
+
+    testWidgets('copying shows a tick for a moment', (tester) async {
+      watchClipboard(tester);
+      final netra = build()..log('hello');
+      await tester.pumpWidget(app(netra));
+      await tester.tap(find.text('hello'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Copy all'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+      expect(find.byIcon(Icons.check_rounded), findsNothing);
+    });
+
+    testWidgets('a wrong password shakes the field', (tester) async {
+      final netra = build(password: '1234');
+      final context = await pumpApp(tester);
+      netra.openConsole(context);
+      await tester.pumpAndSettle();
+      final field = find.byType(TextField);
+      final rest = tester.getTopLeft(field).dx;
+      await tester.enterText(field, 'no');
+      await tester.tap(find.text('Unlock'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(tester.getTopLeft(field).dx, isNot(rest));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(field).dx, closeTo(rest, .01));
     });
   });
 }

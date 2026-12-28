@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_colors.dart';
+import 'package:netra/src/console/netra_effects.dart';
 import 'package:netra/src/console/netra_icon_seat.dart';
 import 'package:netra/src/console/netra_panes.dart';
 import 'package:netra/src/console/netra_section.dart';
@@ -66,10 +67,10 @@ class _NetraEntryDetailsScreenState extends State<NetraEntryDetailsScreen> {
       isPane: widget.isPane,
       title: NetraSeatTitle(NetraIcon.of(entry), _title()),
       actions: (context) => [
-        IconButton(
+        NetraCopyButton(
+          instance: instance,
           tooltip: strings.copyAll,
-          onPressed: () => netraCopy(context, instance, '$entry'),
-          icon: const Icon(Icons.copy_rounded),
+          text: () => '$entry',
         ),
         if (_isFullRequest || instance.onShare != null)
           NetraMenuButton(

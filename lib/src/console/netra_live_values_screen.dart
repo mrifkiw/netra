@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:netra/src/console/netra_effects.dart';
 import 'package:netra/src/console/netra_empty_state.dart';
 import 'package:netra/src/console/netra_icon_seat.dart';
 import 'package:netra/src/console/netra_panes.dart';
@@ -68,14 +69,17 @@ class _NetraLiveValuesScreenState extends State<NetraLiveValuesScreen> {
           ),
           details: ValueListenableBuilder(
             valueListenable: _chosen,
-            builder: (_, inspector, __) => inspector == null
-                ? NetraEmptyState(title: instance.strings.noValueChosen)
-                : NetraLiveValueScreen(
-                    inspector,
-                    key: ObjectKey(inspector),
-                    instance: instance,
-                    isPane: true,
-                  ),
+            builder: (_, inspector, __) => NetraFade(
+              trigger: inspector,
+              child: inspector == null
+                  ? NetraEmptyState(title: instance.strings.noValueChosen)
+                  : NetraLiveValueScreen(
+                      inspector,
+                      key: ObjectKey(inspector),
+                      instance: instance,
+                      isPane: true,
+                    ),
+            ),
           ),
         ),
       ),
@@ -128,6 +132,7 @@ class _NetraLiveValueScreenState extends State<NetraLiveValueScreen> {
 
   /// Counts reads, so a slow one cannot replace a newer one.
   int _reads = 0;
+  bool _isReading = false;
 
   @override
   void initState() {
@@ -137,9 +142,11 @@ class _NetraLiveValueScreenState extends State<NetraLiveValueScreen> {
 
   Future<void> _read() async {
     final read = ++_reads;
+    setState(() => _isReading = true);
     final section = await _load();
     if (!mounted || read != _reads) return;
     setState(() {
+      _isReading = false;
       _section = section;
       _readAt = DateTime.now();
     });
@@ -184,7 +191,11 @@ class _NetraLiveValueScreenState extends State<NetraLiveValueScreen> {
         IconButton(
           tooltip: strings.refresh,
           onPressed: _read,
-          icon: const Icon(Icons.refresh_rounded),
+          icon: NetraRounds.turn(
+            count: _reads,
+            isBusy: _isReading,
+            child: const Icon(Icons.refresh_rounded),
+          ),
         ),
       ],
       body: (context) => section == null

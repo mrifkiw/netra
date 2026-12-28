@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:netra/src/console/netra_motion.dart';
 import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/extensions/object_extensions.dart';
 import 'package:netra/src/netra.dart';
@@ -103,6 +104,8 @@ class _NetraJsonTreeState extends State<NetraJsonTree> {
 
     // The page selects text on a long press, which copies a row here.
     return SelectionContainer.disabled(
+      // Its arrow must not turn when another row takes its place.
+      key: ValueKey(row.path),
       child: Semantics(
         button: true,
         expanded: canOpen ? isOpen : null,
@@ -126,12 +129,22 @@ class _NetraJsonTreeState extends State<NetraJsonTree> {
                     width: 24,
                     height: 24,
                     child: canOpen
-                        ? Icon(
-                            isOpen
-                                ? Icons.expand_more_rounded
-                                : Icons.chevron_right_rounded,
-                            size: 20,
-                            color: colors.onSurfaceVariant,
+                        ? AnimatedRotation(
+                            // The arrow points the other way in right-to-left.
+                            turns: !isOpen
+                                ? 0
+                                : Directionality.of(context) ==
+                                        TextDirection.ltr
+                                    ? .25
+                                    : -.25,
+                            duration:
+                                NetraMotion.of(context, NetraMotion.quick),
+                            curve: NetraMotion.curve,
+                            child: Icon(
+                              Icons.chevron_right_rounded,
+                              size: 20,
+                              color: colors.onSurfaceVariant,
+                            ),
                           )
                         : null,
                   ),

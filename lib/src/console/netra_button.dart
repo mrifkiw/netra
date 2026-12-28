@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:netra/src/console/netra_effects.dart';
 import 'package:netra/src/console/netra_gradients.dart';
+import 'package:netra/src/console/netra_motion.dart';
 import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/netra.dart';
 
@@ -43,8 +45,8 @@ class _NetraButtonState extends State<NetraButton> {
     return AnimatedPositioned(
       duration: _isDragging || media.disableAnimations
           ? Duration.zero
-          : const Duration(milliseconds: 250),
-      curve: Curves.easeOutQuart,
+          : NetraMotion.settle,
+      curve: NetraMotion.curve,
       left: area.left + _position.dx * space.width,
       top: area.top + _position.dy * space.height,
       width: _size,
@@ -70,34 +72,43 @@ class _NetraButtonState extends State<NetraButton> {
             child: Semantics(
               button: true,
               label: instance.strings.openConsole,
-              child: Material(
-                color: colors.inverseSurface,
-                elevation: 4,
-                borderRadius: BorderRadius.circular(16),
-                clipBehavior: Clip.antiAlias,
-                child: Theme(
-                  data: theme,
-                  child: NetraGradientBox(
-                    NetraGradient.samudra,
-                    // Ripples show only on a material above the gradient.
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: InkWell(
-                        onTap: () => instance.openConsole(context),
-                        // Only when used: waiting for a second tap delays the
-                        // first.
-                        onDoubleTap: instance.onRocketDoubleTapped == null
-                            ? null
-                            : () => instance.onRocketDoubleTapped!(context),
-                        onLongPress: instance.onRocketLongPressed == null
-                            ? null
-                            : () => instance.onRocketLongPressed!(context),
-                        child: Icon(
-                          Icons.terminal_rounded,
-                          size: 26,
-                          color: hasGradient
-                              ? NetraGradient.samudra.foreground
-                              : colors.onInverseSurface,
+              child: NetraPress(
+                scale: .94,
+                child: Material(
+                  color: colors.inverseSurface,
+                  elevation: 4,
+                  // The edge keeps it apart from a dark app.
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: colors.onInverseSurface.withAlpha(64),
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Theme(
+                    data: theme,
+                    child: NetraGradientBox(
+                      NetraGradient.samudra,
+                      // Ripples show only on a material above the gradient.
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: InkWell(
+                          onTap: () => instance.openConsole(context),
+                          // Only when used: waiting for a second tap delays the
+                          // first.
+                          onDoubleTap: instance.onRocketDoubleTapped == null
+                              ? null
+                              : () => instance.onRocketDoubleTapped!(context),
+                          onLongPress: instance.onRocketLongPressed == null
+                              ? null
+                              : () => instance.onRocketLongPressed!(context),
+                          child: Icon(
+                            Icons.terminal_rounded,
+                            size: 26,
+                            color: hasGradient
+                                ? NetraGradient.samudra.foreground
+                                : colors.onInverseSurface,
+                          ),
                         ),
                       ),
                     ),
