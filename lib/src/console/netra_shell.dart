@@ -71,6 +71,19 @@ void netraMessage(
 /// For numbers that change or line up.
 const netraTabular = [FontFeature.tabularFigures()];
 
+/// For JSON, headers and stack traces.
+TextStyle netraCode(ThemeData theme) => theme.textTheme.bodyMedium!.copyWith(
+      color: theme.colorScheme.onSurface,
+      height: 1.45,
+      fontSize: 12.5,
+      fontFamily: 'monospace',
+      fontFamilyFallback: const ['Menlo', 'Courier'],
+    );
+
+/// Whether text is so large that buttons have to do without their label.
+bool netraIsLargeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(14) > 21;
+
 /// A button size that no app theme can stretch: many set an infinite width,
 /// which fails inside a row.
 const netraButtonSize = Size(48, 48);

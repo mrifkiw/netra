@@ -7,6 +7,11 @@ class NetraStrings {
     this.clearSearch = 'Clear search',
     this.tools = 'Tools',
     this.customTool = 'Custom',
+    this.liveValues = 'Live values',
+    this.refresh = 'Refresh',
+    this.readAt = _readAt,
+    this.viewAsText = 'View as text',
+    this.viewAsTree = 'View as tree',
     this.more = 'More',
     this.export = 'Export all',
     this.clear = 'Clear all',
@@ -79,6 +84,11 @@ class NetraStrings {
   final String clearSearch;
   final String tools;
   final String customTool;
+  final String liveValues;
+  final String refresh;
+  final String Function(String time) readAt;
+  final String viewAsText;
+  final String viewAsTree;
   final String more;
   final String export;
   final String clear;
@@ -147,6 +157,8 @@ class NetraStrings {
 
   static String _newEntries(int count) =>
       count == 1 ? '1 new entry' : '$count new entries';
+
+  static String _readAt(String time) => 'Read at $time';
 
   static String _noMatchBody(String search) => 'Nothing contains “$search”.';
 }

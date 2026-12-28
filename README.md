@@ -11,6 +11,8 @@ Netra (Sanskrit for "eye") is a fork of [Logarte](https://github.com/kamranbekir
 - 🙈 **Redaction**: Passwords and tokens are hidden before anything is stored
 - 📡 **Network inspector**: Track API calls and responses
 - 📁 **Storage monitor**: Track local storage operations
+- 🌳 **Tree viewer**: Open JSON one level at a time, and copy any part of it
+- 🔎 **Live values**: See the current user, settings or anything else your app registers
 - 📤 **Copy & export**: Share debug logs with your team
 - 📄 **Curl command**: Copy cURL command for API requests
 
@@ -222,6 +224,35 @@ netra.database(
   value: 'en',
   source: 'SharedPreferences',
 );
+```
+
+### Show live values
+
+Register a value to see what it is right now. It is read only when someone opens it from the Tools button, and its secrets are hidden first:
+
+```dart
+netra.inspect('Current user', () => session.user?.toJson());
+netra.inspect('Settings', () async => settings.readAll());
+```
+
+Maps and lists are shown as a tree. Other objects show their `toString()`, so pass `toJson()`.
+
+The reader, and everything it uses, stays in memory until you remove it. For a value that belongs to one page, remove it when the page closes:
+
+```dart
+late final VoidCallback _remove;
+
+@override
+void initState() {
+  super.initState();
+  _remove = netra.inspect('Cart', () => cart.toJson());
+}
+
+@override
+void dispose() {
+  _remove();
+  super.dispose();
+}
 ```
 
 ### Add your own tools

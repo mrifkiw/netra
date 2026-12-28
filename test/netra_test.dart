@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -88,6 +90,30 @@ void main() {
       }),
     ));
     return context;
+  }
+
+  Future<void> openLive(WidgetTester tester, String name) async {
+    await tester.tap(find.byIcon(Icons.handyman_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Live values'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(name));
+    await tester.pumpAndSettle();
+  }
+
+  /// The last copied text.
+  String? Function() watchClipboard(WidgetTester tester) {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String;
+      }
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+    return () => copied;
   }
 
   group('storage', () {
@@ -363,8 +389,11 @@ void main() {
         expect(find.textContaining('are not kept'),
             full ? findsNothing : findsOneWidget);
         if (full) {
-          expect(find.textContaining('"token"'), findsOneWidget);
+          expect(find.text('token: "[redacted]"'), findsOneWidget);
           await tester.tap(find.text('Request'));
+          await tester.pumpAndSettle();
+          expect(find.text('name: "A"'), findsOneWidget);
+          await tester.tap(find.text('View as text'));
           await tester.pumpAndSettle();
           expect(find.textContaining('"name": "A"'), findsOneWidget);
         }
@@ -374,14 +403,7 @@ void main() {
 
     testWidgets('a large body is laid out in parts and copied whole',
         (tester) async {
-      String? copied;
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform, (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copied = (call.arguments as Map)['text'] as String;
-        }
-        return null;
-      });
+      final copied = watchClipboard(tester);
       final text = [
         for (var i = 0; i < 3000; i++) 'line $i',
         'x' * 5000,
@@ -394,7 +416,7 @@ void main() {
       expect(find.textContaining('line 2900\n'), findsNothing);
       await tester.tap(find.byTooltip('Copy: Message'));
       await tester.pump();
-      expect(copied, text);
+      expect(copied(), text);
       await tester.pumpAndSettle(const Duration(seconds: 3));
     });
 
@@ -437,6 +459,12 @@ void main() {
                 ),
               ],
             )
+              ..inspect(
+                'A value with quite a long name',
+                () => {
+                  'a long key ' * 5: {'nested': 'text ' * 100},
+                },
+              )
               ..log('A long message ' * 30, source: 'Somewhere')
               ..database(target: 'language', value: 'en', source: 'prefs');
             await tester.runAsync(() => send(netra));
@@ -451,13 +479,26 @@ void main() {
             await tester.tap(find.text('Server'));
             await tester.pumpAndSettle();
             expect(find.text('my tool'), findsOneWidget);
+            await tester.tap(find.byType(BackButton));
+            await tester.pumpAndSettle();
+            await openLive(tester, 'A value with quite a long name');
+            await tester.tap(find.textContaining('a long key'));
+            await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
           }
         }
       }
 
-      final netra = build()..log('hello');
+      final netra = build()
+        ..log('hello')
+        ..inspect('user', () => {'id': 1});
       await tester.pumpWidget(CupertinoApp(home: NetraDashboardScreen(netra)));
+      await openLive(tester, 'user');
+      expect(find.text('id: 1'), findsOneWidget);
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.byTooltip('More'));
       await tester.pumpAndSettle();
       expect(find.text('Clear all'), findsOneWidget);
@@ -575,6 +616,178 @@ void main() {
       await tester.pumpAndSettle();
       expect(netra.isOverlayAttached, isFalse);
       expect(find.byType(NetraDashboardScreen), findsOneWidget);
+    });
+  });
+
+  group('tree', () {
+    Future<void> open(WidgetTester tester, Object? value) async {
+      final netra = build()
+        ..database(target: 'settings', value: value, source: 'prefs');
+      await tester.pumpWidget(MaterialApp(
+        key: UniqueKey(),
+        home: NetraDashboardScreen(netra),
+      ));
+      await tester.tap(find.textContaining('settings = '));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('opens, closes and copies parts', (tester) async {
+      final copied = watchClipboard(tester);
+      await open(tester, {
+        'theme': {
+          'mode': 'dark',
+          'sizes': [1, 2],
+        },
+        'empty': <String, Object?>{},
+        'none': <Object?>[],
+        'nothing': null,
+      });
+      expect(find.text('theme: {2}'), findsOneWidget);
+      expect(find.text('empty: {}'), findsOneWidget);
+      expect(find.text('none: []'), findsOneWidget);
+      expect(find.text('nothing: null'), findsOneWidget);
+      expect(find.text('mode: "dark"'), findsNothing);
+
+      await tester.tap(find.text('theme: {2}'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('sizes: [2]'));
+      await tester.pumpAndSettle();
+      expect(find.text('1: 2'), findsOneWidget);
+
+      await tester.tap(find.text('mode: "dark"'));
+      expect(copied(), 'dark');
+      await tester.longPress(find.text('sizes: [2]'));
+      expect(copied(), '[\n  1,\n  2\n]');
+      expect(find.text('1: 2'), findsOneWidget);
+
+      await tester.tap(find.text('theme: {2}'));
+      await tester.pumpAndSettle();
+      expect(find.text('mode: "dark"'), findsNothing);
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+    });
+
+    testWidgets('reads JSON text, and leaves other text as it is',
+        (tester) async {
+      await open(tester, '{"language":"en"}');
+      expect(find.text('language: "en"'), findsOneWidget);
+
+      for (final text in ['{"language":', '[not json]', 'plain', '{}', '7']) {
+        await open(tester, text);
+        expect(find.text(text), findsOneWidget);
+        expect(find.text('View as text'), findsNothing);
+      }
+    });
+
+    testWidgets('builds only the rows near the screen', (tester) async {
+      await open(tester, [for (var i = 0; i < 1000; i++) 'item $i']);
+      expect(find.text('0: "item 0"'), findsOneWidget);
+      expect(find.textContaining('"item '), findsAtLeastNWidgets(5));
+      expect(find.textContaining('"item ').evaluate().length, lessThan(40));
+    });
+  });
+
+  group('live values', () {
+    testWidgets('are read when opened and again on refresh', (tester) async {
+      var reads = 0;
+      final netra = build();
+      final context = await pumpApp(tester, observed: netra);
+      netra
+        ..clear()
+        ..inspect('count', () async => {'reads': ++reads, 'more': {'a': 1}});
+      netra.openConsole(context);
+      await tester.pumpAndSettle();
+      expect(reads, 0);
+
+      await openLive(tester, 'count');
+      expect(find.text('reads: 1'), findsOneWidget);
+      await tester.tap(find.text('more: {1}'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pumpAndSettle();
+      expect(find.text('reads: 2'), findsOneWidget);
+      expect(find.text('a: 1'), findsOneWidget, reason: 'stays open');
+      expect(netra.logs.value, isEmpty);
+    });
+
+    testWidgets('a slow read does not replace a newer one', (tester) async {
+      final reads = <Completer<Object?>>[];
+      final netra = build()
+        ..inspect('slow', () {
+          reads.add(Completer());
+          return reads.last.future;
+        });
+      await tester.pumpWidget(MaterialApp(home: NetraDashboardScreen(netra)));
+      await tester.tap(find.text('Tools'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Live values'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('slow'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Refresh'));
+      reads[1].complete('new');
+      await tester.pumpAndSettle();
+      reads[0].complete('old');
+      await tester.pumpAndSettle();
+      expect(find.text('new'), findsOneWidget);
+    });
+
+    testWidgets('hide secrets, also in errors', (tester) async {
+      final netra = build()
+        ..inspect('user', () => {'token': _secret, 'name': 'A'})
+        ..inspect('access_token', () => _secret)
+        ..inspect('text', () => '{"password":"$_secret"}')
+        ..inspect('broken', () => throw StateError('password=$_secret'));
+      await tester.pumpWidget(MaterialApp(home: NetraDashboardScreen(netra)));
+      for (final name in ['user', 'access_token', 'text', 'broken']) {
+        await openLive(tester, name);
+        expect(find.textContaining('[redacted]'), findsOneWidget);
+        expect(find.textContaining(_secret), findsNothing);
+        for (var i = 0; i < 2; i++) {
+          await tester.tap(find.byType(BackButton));
+          await tester.pumpAndSettle();
+        }
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    test('a name keeps its latest reader until that one is removed', () {
+      final netra = build();
+      final removeOld = netra.inspect('user', () => 1);
+      final removeNew = netra.inspect('user', () => 2);
+      removeOld();
+      expect(netra.inspectors.single.read(), 2);
+      removeNew();
+      expect(netra.inspectors, isEmpty);
+
+      final off = build(enabled: false);
+      off.inspect('user', () => 1)();
+      expect((off..inspect('user', () => 1)).inspectors, isEmpty);
+    });
+
+    testWidgets('the Tools button shows only when it has something',
+        (tester) async {
+      for (final (live, tab) in [
+        (false, false),
+        (true, false),
+        (false, true),
+        (true, true),
+      ]) {
+        final netra = build(customTab: tab ? const Text('tab') : null);
+        if (live) netra.inspect('user', () => 1);
+        await tester.pumpWidget(MaterialApp(
+          key: UniqueKey(),
+          home: NetraDashboardScreen(netra),
+        ));
+        expect(find.text('Tools'), live || tab ? findsOneWidget : findsNothing);
+        if (!live && !tab) continue;
+        await tester.tap(find.text('Tools'));
+        await tester.pumpAndSettle();
+        expect(find.text('Live values'), live ? findsOneWidget : findsNothing);
+        expect(find.text('Custom'), tab ? findsOneWidget : findsNothing);
+      }
     });
   });
 }

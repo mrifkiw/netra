@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_colors.dart';
+import 'package:netra/src/console/netra_section.dart';
 import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/extensions/entry_extensions.dart';
 import 'package:netra/src/extensions/object_extensions.dart';
@@ -26,6 +27,7 @@ class NetraEntryDetailsScreen extends StatefulWidget {
 
 class _NetraEntryDetailsScreenState extends State<NetraEntryDetailsScreen> {
   bool _showsRequest = false;
+  bool _showsText = false;
 
   // Prepared once, and only for the side that is opened.
   late final _sections = _entrySections();
@@ -123,6 +125,14 @@ class _NetraEntryDetailsScreenState extends State<NetraEntryDetailsScreen> {
       ),
     );
   }
+
+  List<Widget> _slivers(BuildContext context, NetraSection section) =>
+      section.slivers(
+        context,
+        widget.instance,
+        showsText: _showsText,
+        onSwitch: () => setState(() => _showsText = !_showsText),
+      );
 
   String _title() {
     final entry = _entry;
@@ -239,36 +249,41 @@ class _NetraEntryDetailsScreenState extends State<NetraEntryDetailsScreen> {
     );
   }
 
-  List<_Section> _entrySections() {
+  List<NetraSection> _entrySections() {
     final entry = _entry;
     final strings = widget.instance.strings;
     return [
-      if (entry is NetworkNetraEntry) _Section(strings.url, entry.request.url),
+      if (entry is NetworkNetraEntry)
+        NetraSection(strings.url, entry.request.url),
       if (entry is PlainNetraEntry) ...[
-        _Section(strings.message, entry.message),
+        NetraSection(strings.message, entry.message),
         if (entry.stackTrace != null)
-          _Section(strings.stackTrace, entry.stackTrace!, isCode: true),
+          NetraSection(strings.stackTrace, entry.stackTrace!, isCode: true),
       ],
       if (entry is DatabaseNetraEntry)
-        _Section(entry.target, entry.value.prettyJson, isCode: true),
+        NetraSection(entry.target, entry.value.prettyJson,
+            value: entry.value, isCode: true),
       if (entry is NavigatorNetraEntry) ...[
-        _Section(entry.action.name, entry.routeName),
+        NetraSection(entry.action.name, entry.routeName),
         if (entry.arguments != null)
-          _Section(
+          NetraSection(
             strings.arguments,
             entry.arguments.prettyJson,
+            value: entry.arguments,
             isCode: true,
           ),
       ],
     ];
   }
 
-  List<_Section> _sideSections(Map<String, dynamic>? headers, Object? body) {
+  List<NetraSection> _sideSections(
+      Map<String, dynamic>? headers, Object? body) {
     final strings = widget.instance.strings;
     final hasBody = body != null && body != '';
     return [
-      _Section(strings.body, hasBody ? body.prettyJson : null, isCode: true),
-      _Section(
+      NetraSection(strings.body, hasBody ? body.prettyJson : null,
+          value: body, isCode: true),
+      NetraSection(
         strings.headers,
         headers == null || headers.isEmpty
             ? null
@@ -276,99 +291,5 @@ class _NetraEntryDetailsScreenState extends State<NetraEntryDetailsScreen> {
         isCode: true,
       ),
     ];
-  }
-
-  List<Widget> _slivers(BuildContext context, _Section section) {
-    final theme = Theme.of(context);
-    final strings = widget.instance.strings;
-    final style = theme.textTheme.bodyMedium!.copyWith(
-      color: theme.colorScheme.onSurface,
-      height: 1.45,
-    );
-
-    return [
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 4, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(section.title, style: theme.textTheme.titleSmall),
-                ),
-              ),
-              if (section.text == null)
-                const SizedBox(height: 48)
-              else
-                IconButton(
-                  tooltip: '${strings.copy}: ${section.title}',
-                  onPressed: () =>
-                      netraCopy(context, widget.instance, section.text!),
-                  icon: const Icon(Icons.copy_rounded, size: 18),
-                ),
-            ],
-          ),
-        ),
-      ),
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        sliver: section.text == null
-            ? SliverToBoxAdapter(
-                child: Text(strings.empty, style: _muted(context)),
-              )
-            : SliverList.builder(
-                itemCount: section.parts.length,
-                itemBuilder: (_, index) => Text(
-                  section.parts[index],
-                  style: section.isCode
-                      ? style.copyWith(
-                          fontSize: 12.5,
-                          fontFamily: 'monospace',
-                          fontFamilyFallback: const ['Menlo', 'Courier'],
-                        )
-                      : style,
-                ),
-              ),
-      ),
-    ];
-  }
-}
-
-class _Section {
-  _Section(this.title, this.text, {this.isCode = false});
-
-  final String title;
-
-  /// Null: there is nothing.
-  final String? text;
-  final bool isCode;
-
-  /// [text] in pieces, so only what is on screen is laid out.
-  late final List<String> parts = _split(text!);
-
-  static List<String> _split(String text) {
-    const lines = 30;
-    const longest = 2000;
-
-    final parts = <String>[];
-    final part = <String>[];
-    void close() {
-      if (part.isNotEmpty) parts.add(part.join('\n'));
-      part.clear();
-    }
-
-    for (var line in text.split('\n')) {
-      if (line.length > longest) {
-        close();
-        for (; line.length > longest; line = line.substring(longest)) {
-          parts.add(line.substring(0, longest));
-        }
-      }
-      part.add(line);
-      if (part.length == lines) close();
-    }
-    close();
-    return parts;
   }
 }

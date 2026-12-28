@@ -1,3 +1,10 @@
+# 0.4.0
+
+**Added**
+
+* JSON bodies, storage values and navigation arguments open as a tree. Tap a value to copy it, or press and hold any row to copy that part. "View as text" shows the selectable text.
+* `inspect()` shows live values of the app in the console, read only when opened.
+
 # 0.3.0
 
 **Changed**

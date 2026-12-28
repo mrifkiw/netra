@@ -53,6 +53,16 @@ enum Environment { dev, prod }
 const Environment environment = Environment.dev;
 
 void main() {
+  // Read only when someone opens it in the console.
+  netra.inspect(
+    'Current user',
+    () => {
+      'id': 7,
+      'name': 'Example User',
+      'token': 'hidden by Netra',
+      'roles': ['tester', 'editor'],
+    },
+  );
   runApp(const App());
 }
 
@@ -238,6 +248,14 @@ class HomePageState extends State<HomePage> {
                     netra.database(
                       target: 'language',
                       value: 'en',
+                      source: 'SharedPreferences',
+                    );
+                    netra.database(
+                      target: 'settings',
+                      value: {
+                        'theme': 'dark',
+                        'notifications': {'email': true, 'push': false},
+                      },
                       source: 'SharedPreferences',
                     );
                   },

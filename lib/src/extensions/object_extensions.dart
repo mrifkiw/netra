@@ -47,3 +47,10 @@ extension NetraNullableStringXs on Object? {
     }
   }
 }
+
+extension NetraDateXs on DateTime {
+  /// Such as `09:05:30`.
+  String get asTime => [hour, minute, second]
+      .map((part) => part.toString().padLeft(2, '0'))
+      .join(':');
+}

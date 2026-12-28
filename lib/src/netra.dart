@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,7 @@ import 'package:netra/src/console/netra_strings.dart';
 import 'package:netra/src/extensions/route_extensions.dart';
 import 'package:netra/src/models/navigation_action.dart';
 import 'package:netra/src/models/netra_entry.dart';
+import 'package:netra/src/models/netra_inspector.dart';
 import 'package:netra/src/models/netra_level.dart';
 import 'package:netra/src/models/netra_network_capture.dart';
 import 'package:netra/src/models/netra_tool.dart';
@@ -305,6 +307,29 @@ class Netra {
         settings: const RouteSettings(name: '/netra_auth'),
       ),
     );
+  }
+
+  final _inspectors = <String, NetraInspector>{};
+
+  /// The values registered with [inspect].
+  List<NetraInspector> get inspectors => List.unmodifiable(_inspectors.values);
+
+  /// Lets the console show the current value of [name], such as the signed-in
+  /// user. [read] is called only when someone opens it there. Maps and lists
+  /// are shown as a tree, so pass `toJson()` for your own classes.
+  ///
+  /// Using a [name] again replaces its earlier reader. The returned function
+  /// removes this one, and does nothing if it was replaced.
+  ///
+  /// [read] and everything it uses stay in memory until it is removed, so a
+  /// page must remove its own in `dispose`.
+  VoidCallback inspect(String name, FutureOr<Object?> Function() read) {
+    if (!enabled) return () {};
+    final inspector = NetraInspector(name, read);
+    _inspectors[name] = inspector;
+    return () {
+      if (identical(_inspectors[name], inspector)) _inspectors.remove(name);
+    };
   }
 
   /// Removes all entries.

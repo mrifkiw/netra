@@ -12,8 +12,7 @@ abstract class NetraEntry {
   NetraEntry(this.type) : _date = DateTime.now();
 
   DateTime get date => _date;
-  String get timeFormatted =>
-      '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}:${date.second.toString().padLeft(2, '0')}';
+  String get timeFormatted => date.asTime;
 
   List<String> get contents;
 

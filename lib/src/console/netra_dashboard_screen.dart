@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_entry_tile.dart';
 import 'package:netra/src/console/netra_export.dart';
+import 'package:netra/src/console/netra_live_values_screen.dart';
 import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/console/netra_strings.dart';
 import 'package:netra/src/models/netra_entry.dart';
@@ -448,16 +449,29 @@ class _Controls extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(child: _searchField(strings)),
-                    if (instance.tools.isNotEmpty) ...[
+                    if (instance.tools.isNotEmpty ||
+                        instance.inspectors.isNotEmpty) ...[
                       const SizedBox(width: 8),
                       NetraMenuButton(
                         icon: Icons.handyman_outlined,
                         tooltip: strings.tools,
                         // Large text needs the room for the search field.
-                        label: MediaQuery.textScalerOf(context).scale(14) > 21
-                            ? null
-                            : strings.tools,
+                        label: netraIsLargeText(context) ? null : strings.tools,
                         items: () => [
+                          if (instance.inspectors.isNotEmpty)
+                            NetraMenuItem(
+                              Icons.data_object_rounded,
+                              strings.liveValues,
+                              () => Navigator.of(context).push<void>(
+                                MaterialPageRoute(
+                                  settings: const RouteSettings(
+                                    name: '/netra_live_values',
+                                  ),
+                                  builder: (_) =>
+                                      NetraLiveValuesScreen(instance),
+                                ),
+                              ),
+                            ),
                           for (final tool in instance.tools)
                             NetraMenuItem(
                               tool.icon,

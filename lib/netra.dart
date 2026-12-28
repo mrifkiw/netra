@@ -5,6 +5,7 @@ export 'src/models/netra_entry.dart';
 export 'src/console/netra_button_controller.dart';
 export 'src/console/netra_colors.dart';
 export 'src/console/netra_strings.dart';
+export 'src/models/netra_inspector.dart';
 export 'src/models/netra_level.dart';
 export 'src/models/netra_network_capture.dart';
 export 'src/models/netra_tool.dart';
