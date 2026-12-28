@@ -21,6 +21,7 @@ class NetraStrings {
     this.showButton = 'Show floating button',
     this.hideButton = 'Hide floating button',
     this.openConsole = 'Open console',
+    this.newProblems = _newProblems,
     this.all = 'All',
     this.problems = 'Problems',
     this.network = 'Network',
@@ -109,6 +110,7 @@ class NetraStrings {
   final String showButton;
   final String hideButton;
   final String openConsole;
+  final String Function(int count) newProblems;
 
   final String all;
   final String problems;
@@ -183,6 +185,9 @@ class NetraStrings {
 
   static String _newEntries(int count) =>
       count == 1 ? '1 new entry' : '$count new entries';
+
+  static String _newProblems(int count) =>
+      count == 1 ? '1 new problem' : '$count new problems';
 
   static String _readAt(String time) => 'Read at $time';
 

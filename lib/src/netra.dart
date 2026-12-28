@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_auth_screen.dart';
 import 'package:netra/src/console/netra_button_controller.dart';
+import 'package:netra/src/console/netra_host.dart';
 import 'package:netra/src/console/netra_strings.dart';
 import 'package:netra/src/console/ui/netra_icons.dart';
 import 'package:netra/src/extensions/route_extensions.dart';
@@ -170,7 +171,7 @@ class Netra {
       final text = redactor.limitedText('$message', maxContentLength);
       if (_writesToIde) _ide(text, stackTrace: stackTrace);
       if (write) {
-        logs.add(
+        _add(
           PlainNetraEntry(
             text,
             source: source,
@@ -180,6 +181,61 @@ class Netra {
           ),
         );
       }
+    } catch (_) {}
+  }
+
+  void _add(NetraEntry entry) {
+    logs.add(entry);
+    if (entry.isProblem) button.addProblem();
+  }
+
+  bool _capturesErrors = false;
+
+  /// Records the errors that nothing in the app catches, and passes them on to
+  /// the handlers that were there before.
+  ///
+  /// Call it after `WidgetsFlutterBinding.ensureInitialized()` and after setting
+  /// up a crash reporter, which may replace the handlers.
+  void captureErrors() {
+    if (!enabled || _capturesErrors) return;
+    _capturesErrors = true;
+
+    final onFlutterError = FlutterError.onError;
+    FlutterError.onError = (details) {
+      _uncaught(
+        () => details.exceptionAsString(),
+        details.stack,
+        source: details.library,
+        // Flutter calls these unimportant, such as an image that did not load.
+        level: details.silent ? NetraLevel.warning : NetraLevel.error,
+      );
+      onFlutterError?.call(details);
+    };
+
+    final dispatcher = PlatformDispatcher.instance;
+    final onError = dispatcher.onError;
+    dispatcher.onError = (error, stackTrace) {
+      _uncaught(() => '$error', stackTrace);
+      return onError?.call(error, stackTrace) ?? false;
+    };
+  }
+
+  /// Does not write to the IDE, where Flutter already reports them.
+  void _uncaught(
+    String Function() message,
+    StackTrace? stackTrace, {
+    String? source,
+    NetraLevel level = NetraLevel.error,
+  }) {
+    try {
+      _add(
+        PlainNetraEntry(
+          redactor.limitedText(message(), maxContentLength),
+          source: source,
+          level: level,
+          stackTrace: stackTrace?.toString(),
+        ),
+      );
     } catch (_) {}
   }
 
@@ -193,7 +249,7 @@ class Netra {
     if (!enabled) return;
     try {
       final entry = _safeRequest(request, response);
-      logs.add(entry);
+      _add(entry);
       if (_writesToIde) _ide('$entry');
     } catch (_) {}
   }
@@ -289,15 +345,32 @@ class Netra {
     } catch (_) {}
   }
 
+  /// Puts Netra in a layer above the whole app. Pass it to the builder of
+  /// `MaterialApp`, `CupertinoApp` or `WidgetsApp`:
+  ///
+  /// ```dart
+  /// MaterialApp(builder: netra.builder, home: const HomePage())
+  /// ```
+  ///
+  /// The floating button then shows in debug and profile builds. In release
+  /// builds it waits for [attach] or a `NetraMagicalTap`.
+  Widget builder(BuildContext context, Widget? child) {
+    final app = child ?? const SizedBox.shrink();
+    return enabled ? NetraHost(instance: this, child: app) : app;
+  }
+
   /// Shows the floating button, unless someone hid it.
   ///
-  /// [context] can be any context below the app's navigator, or the one of
-  /// the navigator's own key.
-  void attach({
-    required BuildContext context,
-    required bool visible,
-  }) {
-    if (visible) button.show(context);
+  /// With [builder] it needs no [context]. Otherwise [context] can be any
+  /// below the app's navigator, or the one of the navigator's own key.
+  ///
+  /// With [visible] false, a button that already shows stays.
+  void attach({BuildContext? context, bool visible = true}) {
+    if (visible) {
+      button.show(context);
+    } else {
+      button.hideByDefault();
+    }
   }
 
   /// Whether the floating button is currently shown
@@ -306,14 +379,39 @@ class Netra {
   /// Removes the floating button if it's currently shown
   void detachOverlay() => button.hide();
 
-  Future<void> openConsole(BuildContext context) async {
+  /// The console's page in an app without [builder].
+  Route<void>? _page;
+
+  /// Opens the console, unless it is open already. Completes when it closes.
+  ///
+  /// With [builder] it needs no [context].
+  Future<void> openConsole([BuildContext? context]) async {
     if (!enabled) return;
-    return Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => NetraAuthScreen(this),
-        settings: const RouteSettings(name: '/netra_auth'),
-      ),
+    final host = button.currentHost;
+    if (host != null) return host.open();
+
+    assert(
+      context != null,
+      'Add `builder: netra.builder` to your MaterialApp, '
+      'or pass a context to openConsole.',
     );
+    if (context == null || (_page?.isActive ?? false)) return;
+    final page = MaterialPageRoute<void>(
+      builder: (_) => NetraAuthScreen(this),
+      settings: const RouteSettings(name: '/netra_auth'),
+    );
+    _page = page;
+    return Navigator.of(context, rootNavigator: true).push<void>(page);
+  }
+
+  /// Closes the console and every page in it.
+  void closeConsole() {
+    button.currentHost?.close();
+    final page = _page;
+    if (page == null || !page.isActive) return;
+    page.navigator!
+      ..popUntil((route) => identical(route, page) || route.isFirst)
+      ..pop();
   }
 
   final _inspectors = <String, NetraInspector>{};
@@ -340,5 +438,8 @@ class Netra {
   }
 
   /// Removes all entries.
-  void clear() => logs.clear();
+  void clear() {
+    logs.clear();
+    button.clearProblems();
+  }
 }
