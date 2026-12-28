@@ -1,3 +1,16 @@
+# Unreleased
+
+**Changed**
+
+* The console uses all of the Devahita design system: its type, icons, buttons, fields, sheets, list groups and status pills. An app's own `theme` still replaces the colours and fonts.
+* Menus and questions open as a sheet from the bottom on phones.
+* Code, such as JSON, headers, URLs and stack traces, keeps its monospace style.
+* Netra now bundles fonts, icons and a shader of about 315 KB. Their licences are in `LICENSE`.
+
+**Added**
+
+* Gradients move on the password screen and in empty lists, then rest. They stay still with reduced motion.
+
 # 0.5.0
 
 **Breaking**

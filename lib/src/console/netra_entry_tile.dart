@@ -136,8 +136,12 @@ class NetraEntryTile extends StatelessWidget {
                         title.length > 300 ? title.substring(0, 300) : title,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium!.copyWith(
+                        style: (entry is PlainNetraEntry
+                                ? theme.textTheme.bodyMedium!
+                                : netraCode(theme))
+                            .copyWith(
                           color: colors.onSurface,
+                          fontSize: 14,
                           height: 20 / 14,
                         ),
                       ),
@@ -166,6 +170,7 @@ class NetraEntryTile extends StatelessWidget {
                     status,
                     style: theme.textTheme.bodyMedium!.copyWith(
                       color: statusColor,
+                      fontSize: 14,
                       height: 20 / 14,
                       fontWeight: FontWeight.w700,
                       fontFeatures: netraTabular,

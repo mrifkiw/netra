@@ -3,7 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:netra/src/console/netra_colors.dart';
 import 'package:netra/src/console/netra_effects.dart';
 import 'package:netra/src/console/netra_motion.dart';
+import 'package:netra/src/console/netra_panes.dart';
 import 'package:netra/src/console/netra_theme.dart';
+import 'package:netra/src/console/ui/netra_icons.dart';
+import 'package:netra/src/console/ui/netra_sheet.dart';
 import 'package:netra/src/netra.dart';
 
 /// What every console screen stands on: Netra's own theme or the one passed
@@ -134,14 +137,15 @@ class NetraMenuItem {
   final NetraTone Function(BuildContext context)? toneOf;
 }
 
-/// Opens a menu at the button. Its route has a name that is not logged, which
+/// Opens a sheet, or a menu at the button where there is room for two panes.
+/// Its route has a name that is not logged, which
 /// `PopupMenuButton` cannot give it.
 class NetraMenuButton extends StatelessWidget {
   const NetraMenuButton({
     Key? key,
     required this.tooltip,
     required this.items,
-    this.icon = Icons.more_vert_rounded,
+    this.icon = NetraIcons.more,
     this.label,
   }) : super(key: key);
 
@@ -189,6 +193,27 @@ class NetraMenuButton extends StatelessWidget {
   }
 
   Future<void> _open(BuildContext context) async {
+    if (!NetraPanes.haveRoom(context)) {
+      final chosen = await showNetraSheet<NetraMenuItem>(
+        context,
+        routeName: '/netra_menu',
+        title: tooltip,
+        builder: (context) => Column(
+          children: [
+            for (final item in items())
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                leading:
+                    Icon(item.icon, color: item.toneOf?.call(context).icon),
+                title: Text(item.label),
+                onTap: () => Navigator.of(context).pop(item),
+              ),
+          ],
+        ),
+      );
+      chosen?.onTap();
+      return;
+    }
     final overlay =
         Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
     await _closeKeyboard(context);

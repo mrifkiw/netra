@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:netra/src/console/netra_effects.dart';
 import 'package:netra/src/console/netra_empty_state.dart';
 import 'package:netra/src/console/netra_entry_details_screen.dart';
@@ -13,7 +12,8 @@ import 'package:netra/src/console/netra_motion.dart';
 import 'package:netra/src/console/netra_panes.dart';
 import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/console/netra_strings.dart';
-import 'package:netra/src/console/netra_theme.dart';
+import 'package:netra/src/console/ui/netra_bar.dart';
+import 'package:netra/src/console/ui/netra_icons.dart';
 import 'package:netra/src/models/netra_entry.dart';
 import 'package:netra/src/models/netra_tool.dart';
 import 'package:netra/src/models/netra_type.dart';
@@ -64,33 +64,15 @@ class _NetraDashboardScreenState extends State<NetraDashboardScreen> {
     return NetraShell(
       instance: instance,
       builder: (context) => Scaffold(
-        appBar: AppBar(
-          leading: const BackButton(),
+        appBar: NetraBar(
           title: Text(strings.title),
-          // The buttons lie on the highlight, so it is weak here.
-          flexibleSpace: const NetraGradientBox(
-            NetraGradient.samudra,
-            highlightAlpha: 63,
-            highlightRadius: 2,
-          ),
-          foregroundColor: _onBar(context),
-          titleTextStyle: Theme.of(context)
-              .appBarTheme
-              .titleTextStyle
-              ?.copyWith(color: _onBar(context)),
-          systemOverlayStyle: _onBar(context) == null
-              ? null
-              : const SystemUiOverlayStyle(
-                  statusBarColor: Colors.transparent,
-                  statusBarIconBrightness: Brightness.light,
-                  statusBarBrightness: Brightness.dark,
-                ),
+          gradient: NetraGradient.samudra,
           actions: [
             if (instance.onExport != null)
               IconButton(
                 tooltip: strings.export,
                 onPressed: () => _export(context, instance.onExport!),
-                icon: const Icon(Icons.ios_share_rounded),
+                icon: const Icon(NetraIcons.export),
               ),
             NetraMenuButton(
               tooltip: strings.more,
@@ -140,10 +122,6 @@ class _NetraDashboardScreenState extends State<NetraDashboardScreen> {
     );
   }
 
-  /// Null when the theme has no gradients: then the bar keeps its own colours.
-  static Color? _onBar(BuildContext context) =>
-      NetraGradient.samudra.foregroundOf(context);
-
   /// Rows are kept, so this looks at the layout only when one is tapped.
   void _open(BuildContext context, NetraEntry entry) {
     if (NetraPanes.areTwo(context)) {
@@ -166,29 +144,29 @@ class _NetraDashboardScreenState extends State<NetraDashboardScreen> {
     return [
       if (instance.onExport == null)
         NetraMenuItem(
-          Icons.copy_rounded,
+          NetraIcons.copy,
           strings.copyAll,
           () => _export(context, (text) => netraCopy(context, instance, text)),
         ),
       if (instance.floatingButton)
         button.isVisible.value
             ? NetraMenuItem(
-                Icons.visibility_off_outlined,
+                NetraIcons.hide,
                 strings.hideButton,
                 () => button.isHidden.value = true,
               )
             : NetraMenuItem(
-                Icons.visibility_outlined,
+                NetraIcons.show,
                 strings.showButton,
                 () => button.reveal(context),
               ),
       if (instance.hasPassword)
-        NetraMenuItem(Icons.lock_rounded, strings.lock, () {
+        NetraMenuItem(NetraIcons.lock, strings.lock, () {
           instance.lock();
           Navigator.of(context).pop();
         }),
       NetraMenuItem(
-        Icons.delete_outline_rounded,
+        NetraIcons.delete,
         strings.clear,
         () => _clear(context),
       ),
@@ -435,7 +413,7 @@ class _EntryListState extends State<_EntryList> {
                       minimumSize: netraButtonSize,
                       elevation: 3,
                     ),
-                    icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                    icon: const Icon(NetraIcons.arrowUp, size: 18),
                     label: Text(widget.instance.strings.newEntries(_waiting)),
                   ),
                 ),
@@ -588,7 +566,7 @@ class _Controls extends StatelessWidget {
                     ],
                   ),
                 ),
-              if (showsFilters) const SizedBox(height: 4),
+              if (showsFilters) const SizedBox(height: 8),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
@@ -599,14 +577,14 @@ class _Controls extends StatelessWidget {
                         instance.environments != null) ...[
                       const SizedBox(width: 8),
                       NetraMenuButton(
-                        icon: Icons.handyman_outlined,
+                        icon: NetraIcons.tools,
                         tooltip: strings.tools,
                         // Large text needs the room for the search field.
                         label: netraIsLargeText(context) ? null : strings.tools,
                         items: () => [
                           if (instance.environments != null)
                             NetraMenuItem(
-                              Icons.dns_rounded,
+                              NetraIcons.servers,
                               '${strings.environment}: '
                               '${instance.environments!.current()}',
                               () => Navigator.of(context).push<void>(
@@ -623,7 +601,7 @@ class _Controls extends StatelessWidget {
                             ),
                           if (instance.inspectors.isNotEmpty)
                             NetraMenuItem(
-                              Icons.data_object_rounded,
+                              NetraIcons.braces,
                               strings.liveValues,
                               () => Navigator.of(context).push<void>(
                                 MaterialPageRoute(
@@ -663,16 +641,14 @@ class _Controls extends StatelessWidget {
           enableSuggestions: false,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            isDense: true,
             hintText: strings.search,
-            border: const OutlineInputBorder(borderRadius: NetraRadius.control),
-            prefixIcon: const Icon(Icons.search_rounded),
+            prefixIcon: const Icon(NetraIcons.search),
             suffixIcon: value.text.isEmpty
                 ? null
                 : IconButton(
                     tooltip: strings.clearSearch,
                     onPressed: search.clear,
-                    icon: const Icon(Icons.close_rounded),
+                    icon: const Icon(NetraIcons.close),
                   ),
           ),
         ),
@@ -685,10 +661,7 @@ class _Controls extends StatelessWidget {
         builder: (appContext) => NetraShell(
           instance: instance,
           builder: (context) => Scaffold(
-            appBar: AppBar(
-              leading: const BackButton(),
-              title: Text(tool.label),
-            ),
+            appBar: NetraBar(title: Text(tool.label)),
             body: NetraShell.appContent(
               appContext,
               instance,
@@ -757,15 +730,17 @@ class _FilterChipState extends State<_FilterChip> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Builder(
-            builder: (context) => Icon(
-              icon?.data ?? Icons.list_rounded,
-              size: 18,
+            builder: (context) {
               // Selected, it takes the text's colour, which every theme keeps
               // readable on the chip.
-              color: _isSelected || icon == null
-                  ? DefaultTextStyle.of(context).style.color
-                  : icon.toneOf(context).icon,
-            ),
+              final onChip = DefaultTextStyle.of(context).style.color!;
+              return icon == null
+                  ? Icon(NetraIcons.list, size: 20, color: onChip)
+                  : icon.widget(
+                      size: 20,
+                      color: _isSelected ? onChip : icon.toneOf(context).icon,
+                    );
+            },
           ),
           const SizedBox(width: 6),
           NetraFade(

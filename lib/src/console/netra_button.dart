@@ -3,6 +3,7 @@ import 'package:netra/src/console/netra_effects.dart';
 import 'package:netra/src/console/netra_gradients.dart';
 import 'package:netra/src/console/netra_motion.dart';
 import 'package:netra/src/console/netra_shell.dart';
+import 'package:netra/src/console/ui/netra_icons.dart';
 import 'package:netra/src/netra.dart';
 
 const double _size = 52;
@@ -103,7 +104,7 @@ class _NetraButtonState extends State<NetraButton> {
                               ? null
                               : () => instance.onRocketLongPressed!(context),
                           child: Icon(
-                            Icons.terminal_rounded,
+                            NetraIcons.terminal,
                             size: 26,
                             color: hasGradient
                                 ? NetraGradient.samudra.foreground

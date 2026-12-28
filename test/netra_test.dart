@@ -13,6 +13,9 @@ import 'package:netra/src/console/netra_entry_details_screen.dart';
 import 'package:netra/src/console/netra_gradients.dart';
 import 'package:netra/src/console/netra_icon_seat.dart';
 import 'package:netra/src/console/netra_theme.dart';
+import 'package:netra/src/console/ui/netra_icons.dart';
+import 'package:netra/src/console/ui/netra_segments.dart';
+import 'package:netra/src/console/ui/netra_shimmer.dart';
 import 'package:netra/src/extensions/entry_extensions.dart';
 
 const _secret = 'S3CRET';
@@ -125,7 +128,7 @@ void main() {
   }
 
   Future<void> openLive(WidgetTester tester, String name) async {
-    await tester.tap(find.byIcon(Icons.handyman_outlined));
+    await tester.tap(find.byIcon(NetraIcons.tools));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Live values'));
     await tester.pumpAndSettle();
@@ -508,7 +511,7 @@ void main() {
             await tester.pumpAndSettle();
             await tester.tap(find.byType(BackButton));
             await tester.pumpAndSettle();
-            await tester.tap(find.byIcon(Icons.handyman_outlined));
+            await tester.tap(find.byIcon(NetraIcons.tools));
             await tester.pumpAndSettle();
             await tester.tap(find.text('Server'));
             await tester.pumpAndSettle();
@@ -554,6 +557,7 @@ void main() {
 
     testWidgets('a menu opens at its button when the keyboard closes',
         (tester) async {
+      _resize(const Size(1180, 820));
       final netra = build()..inspect('user', () => 1);
       await tester.pumpWidget(MaterialApp(home: NetraDashboardScreen(netra)));
       final rest = tester.getRect(find.text('Tools'));
@@ -732,7 +736,7 @@ void main() {
       netra.attach(context: key.currentContext!, visible: true);
       await tester.pumpAndSettle();
 
-      final button = find.byIcon(Icons.terminal_rounded);
+      final button = find.byIcon(NetraIcons.terminal);
       await tester.drag(button, const Offset(-600, -100));
       await tester.pumpAndSettle();
       expect(tester.getCenter(button).dx, lessThan(100));
@@ -810,11 +814,12 @@ void main() {
             disableDebugConsoleLogs: true,
           )),
         ));
-        final icon = find.byIcon(NetraIcon.network.data);
+        final icon = find.byIcon(NetraIcon.network.data.lines);
         final context = tester.element(find.text('Network'));
         expect(tester.widget<Icon>(icon).color,
             NetraColors.of(context).network.icon);
 
+        await tester.ensureVisible(find.text('Network'));
         await tester.tap(find.text('Network'));
         await tester.pumpAndSettle();
         final color = tester
@@ -883,8 +888,13 @@ void main() {
               matching: find.byType(RichText),
             ),
           ]) {
-            expect(tester.renderObject<RenderParagraph>(finder.last).text.style!
-                .color, NetraGradient.samudra.foreground);
+            expect(
+                tester
+                    .renderObject<RenderParagraph>(finder.last)
+                    .text
+                    .style!
+                    .color,
+                NetraGradient.samudra.foreground);
           }
         }
 
@@ -945,6 +955,144 @@ void main() {
           }
         }
       }
+    });
+
+    test('text can be read on a moving gradient', () {
+      for (final gradient in NetraGradient.values) {
+        final text = gradient.foreground.computeLuminance();
+        for (final color in netraDriftColors(gradient)) {
+          final ground = color.computeLuminance();
+          final contrast = text > ground
+              ? (text + .05) / (ground + .05)
+              : (ground + .05) / (text + .05);
+          expect(contrast, greaterThan(4.5), reason: '$gradient on $color');
+        }
+      }
+    });
+
+    testWidgets('code looks like code, and nothing else does', (tester) async {
+      String? familyOf(String text) => tester
+          .renderObject<RenderParagraph>(find
+              .descendant(
+                of: find.textContaining(text),
+                matching: find.byType(RichText),
+                matchRoot: true,
+              )
+              .last)
+          .text
+          .style!
+          .fontFamily;
+
+      final netra = Netra(
+        disableDebugConsoleLogs: true,
+        networkCapture: NetraNetworkCapture.full,
+      )
+        ..log('a sentence', stackTrace: StackTrace.fromString('#0 main'))
+        ..database(target: 'language', value: 'en', source: 'Prefs');
+      await tester.runAsync(() => send(netra));
+      await tester.pumpWidget(MaterialApp(home: NetraDashboardScreen(netra)));
+      const figtree = 'packages/netra/Figtree';
+      expect(familyOf('a sentence'), figtree);
+      expect(familyOf('language'), 'monospace');
+      expect(familyOf('Prefs'), figtree);
+
+      await tester.tap(find.text('a sentence'));
+      await tester.pumpAndSettle();
+      expect(familyOf('a sentence'), figtree);
+      expect(familyOf('#0 main'), 'monospace');
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('POST'));
+      await tester.pumpAndSettle();
+      expect(familyOf('200 OK'), figtree);
+      expect(familyOf('http'), 'monospace');
+      expect(familyOf('token: '), 'monospace');
+    });
+
+    testWidgets("an app's own theme keeps its own font", (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: NetraDashboardScreen(Netra(
+          theme: (_) => ThemeData(fontFamily: 'Mine'),
+          disableDebugConsoleLogs: true,
+        )),
+      ));
+      for (final text in ['Console', 'Nothing logged yet', 'All']) {
+        expect(
+            tester
+                .renderObject<RenderParagraph>(find.text(text))
+                .text
+                .style!
+                .fontFamily,
+            'Mine');
+      }
+    });
+
+    testWidgets('a phone gets a sheet, which closes in every way',
+        (tester) async {
+      _resize(const Size(390, 800));
+      final netra = build()..inspect('user', () => 1);
+      // Also in an app without Material.
+      await tester.pumpWidget(CupertinoApp(home: NetraDashboardScreen(netra)));
+      final row = find.text('Live values');
+      for (final close in <Future<void> Function()>[
+        () => tester.tap(find.byTooltip('Close')),
+        () => tester.tapAt(const Offset(100, 100)),
+        () => tester.binding.handlePopRoute(),
+      ]) {
+        await tester.tap(find.text('Tools'));
+        await tester.pumpAndSettle();
+        expect(row, findsOneWidget);
+        expect(tester.getRect(row).top, greaterThan(400));
+        await close();
+        await tester.pumpAndSettle();
+        expect(row, findsNothing);
+        expect(find.byType(NetraDashboardScreen), findsOneWidget);
+      }
+    });
+
+    testWidgets('segments stack when large text needs the room',
+        (tester) async {
+      for (final (scale, areStacked) in [(1.0, false), (2.0, true)]) {
+        await tester.pumpWidget(MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: Center(
+              child: SizedBox(
+                width: 288,
+                child: NetraSegments<int>(
+                  options: const [(1, 'Response'), (2, 'Request')],
+                  selected: 1,
+                  onSelected: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ));
+        final first = tester.getRect(find.text('Response'));
+        final second = tester.getRect(find.text('Request'));
+        expect(second.top > first.bottom, areStacked);
+        expect(
+          tester.getSemantics(find.text('Response')),
+          // Its successor is not in older Flutter versions.
+          // ignore: deprecated_member_use
+          containsSemantics(
+            label: 'Response',
+            isButton: true,
+            isSelected: true,
+            isInMutuallyExclusiveGroup: true,
+            hasTapAction: true,
+          ),
+        );
+      }
+    });
+
+    testWidgets('the password field says its name', (tester) async {
+      final netra = build(password: 'right');
+      final context = await pumpApp(tester);
+      netra.openConsole(context);
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Password'), findsOneWidget);
     });
 
     test('text can be read on every part of a gradient', () {
@@ -1075,7 +1223,7 @@ void main() {
       await tester.tap(find.text('slow'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(NetraShimmer), findsOneWidget);
 
       await tester.tap(find.byTooltip('Refresh'));
       reads[1].complete('new');
@@ -1466,7 +1614,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.getRect(find.byType(NetraEntryDetailsScreen)),
-        const Rect.fromLTRB(0, 56, 1180 - 420, 820),
+        const Rect.fromLTRB(0, 68, 1180 - 420, 820),
       );
       expect(tester.takeException(), isNull);
     });
@@ -1649,7 +1797,11 @@ void main() {
     testWidgets('less motion: nothing moves', (tester) async {
       final netra = build()
         ..log('old')
-        ..inspect('user', () => {'a': {'b': 1}});
+        ..inspect(
+            'user',
+            () => {
+                  'a': {'b': 1}
+                });
       await tester.pumpWidget(app(netra, isReduced: true));
       netra.log('new');
       await tester.pump();
@@ -1688,9 +1840,9 @@ void main() {
       await tester.tap(find.byTooltip('Copy all'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      expect(find.byIcon(NetraIcons.check), findsOneWidget);
       await tester.pumpAndSettle(const Duration(seconds: 3));
-      expect(find.byIcon(Icons.check_rounded), findsNothing);
+      expect(find.byIcon(NetraIcons.check), findsNothing);
     });
 
     testWidgets('a wrong password shakes the field', (tester) async {

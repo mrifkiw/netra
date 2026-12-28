@@ -13,6 +13,9 @@ abstract final class NetraMotion {
   /// The floating button on its way to the side.
   static const settle = Duration(milliseconds: 250);
 
+  /// A sheet from the bottom.
+  static const sheet = Duration(milliseconds: 300);
+
   /// The marking of new entries.
   static const arrive = Duration(milliseconds: 350);
 

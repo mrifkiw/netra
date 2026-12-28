@@ -1,24 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_colors.dart';
 import 'package:netra/src/console/netra_gradients.dart';
+import 'package:netra/src/console/ui/netra_icons.dart';
 import 'package:netra/src/models/netra_entry.dart';
 import 'package:netra/src/models/netra_level.dart';
 import 'package:netra/src/models/netra_type.dart';
 
 /// The icon and colours of each kind of entry and of each status.
 enum NetraIcon {
-  network(Icons.swap_vert_rounded),
-  logs(Icons.notes_rounded),
-  storage(Icons.storage_rounded),
-  navigation(Icons.alt_route_rounded),
-  live(Icons.data_object_rounded),
-  success(Icons.check_circle_rounded),
-  warning(Icons.warning_rounded),
-  error(Icons.error_rounded);
+  network(NetraDuotone.arrows),
+  logs(NetraDuotone.text),
+  storage(NetraDuotone.database),
+  navigation(NetraDuotone.signpost),
+  live(NetraDuotone.braces),
+  success(NetraDuotone.check),
+  warning(NetraDuotone.warning),
+  error(NetraDuotone.cross);
 
   const NetraIcon(this.data);
 
-  final IconData data;
+  final NetraDuotone data;
+
+  Widget widget({required double size, required Color color}) =>
+      NetraDuotoneIcon(data, size: size, color: color);
 
   static NetraIcon ofType(NetraType type) => switch (type) {
         NetraType.network => network,
@@ -46,8 +50,7 @@ enum NetraIcon {
       live => colors.live,
       success => NetraTone(colors.success, colors.successSeat),
       warning => NetraTone(colors.warning, colors.warningSeat),
-      error =>
-        NetraTone(Theme.of(context).colorScheme.error, colors.errorSeat),
+      error => NetraTone(Theme.of(context).colorScheme.error, colors.errorSeat),
     };
   }
 }
@@ -86,7 +89,9 @@ class NetraIconSeat extends StatelessWidget {
         child: NetraGradientBox(
           gradient,
           borderRadius: BorderRadius.circular(size / 2),
-          child: Icon(icon.data, size: iconSize, color: onGradient),
+          child: Center(
+            child: icon.widget(size: iconSize, color: onGradient),
+          ),
         ),
       ),
     );
@@ -98,7 +103,7 @@ class NetraIconSeat extends StatelessWidget {
 class _SeatPainter extends CustomPainter {
   const _SeatPainter(this.icon, this.iconSize, this.tone);
 
-  final IconData icon;
+  final NetraDuotone icon;
   final double iconSize;
   final NetraTone tone;
 
@@ -110,12 +115,22 @@ class _SeatPainter extends CustomPainter {
       size.shortestSide / 2,
       Paint()..color = tone.seat,
     );
+    _paintGlyph(
+      canvas,
+      center,
+      icon.fill,
+      tone.icon.withAlpha(NetraDuotone.fillAlpha),
+    );
+    _paintGlyph(canvas, center, icon.lines, tone.icon);
+  }
+
+  void _paintGlyph(Canvas canvas, Offset center, IconData icon, Color color) {
     final glyph = TextPainter(
       text: TextSpan(
         text: String.fromCharCode(icon.codePoint),
         style: TextStyle(
           inherit: false,
-          color: tone.icon,
+          color: color,
           fontSize: iconSize,
           height: 1,
           fontFamily: icon.fontFamily,

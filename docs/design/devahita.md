@@ -1,7 +1,8 @@
 # Netra console design: Devahita
 
-Status: built in 0.5.0, following
-[the plan](../plan/devahita-console.md).
+Status: built in 0.5.0, following [the plan](../plan/devahita-console.md), and
+completed with Devahita's type, icons and components after
+[a second plan](../plan/devahita-full.md).
 
 These are the lasting rules for how the console looks, moves and adapts. The
 values come from the Devahita design system. Those marked *Netra* were added
@@ -11,8 +12,8 @@ here, because Devahita has no value for that use.
 
 1. **Reading comes first.** Colour, gradients and motion never sit behind log
    text or JSON.
-2. **Light.** No new package, font, image or shader. Everything is drawn with
-   Flutter's own widgets and Material icons.
+2. **Light.** No new package. The bundled fonts, icons and shader are about
+   315 KB, and the icon files hold only the icons that are used.
 3. **Works in any app.** Devahita is the default look, and an app can replace it.
 4. **Colour is never alone.** Every coloured icon or status also has a word.
 
@@ -37,7 +38,7 @@ here, because Devahita has no value for that use.
 | Gold: accent only | `#E8B23A` | `#E8B23A` | `tertiary` |
 | On gold | `#13233A` | `#33230A` | `onTertiary` |
 | Ground: page, list and details | `#F7F4EC` | `#12263F` | `surface` |
-| Surface: menus, inputs, chips | `#FFFFFF` | `#1B3453` | `ThemeData.cardColor` |
+| Surface: menus, inputs, round buttons, list groups | `#FFFFFF` | `#1B3453` | `ThemeData.cardColor` |
 | Ink: main text | `#13233A` | `#F3F7FD` | `onSurface` |
 | Soft: supporting text | `#44536A` | `#C0CEE1` | `onSurfaceVariant` |
 | Edge: control outlines | `#5A6B82` | `#8FA6C3` | `outline` |
@@ -51,19 +52,48 @@ from a seed colour does not give these values.
 
 ### Shape, space and type
 
-- **Corners:** 12 for buttons, inputs and snack bars; 16 for cards and panes;
-  pills for filter chips; circles for icon seats.
+- **Corners:** 12 for buttons, inputs, segments, status pills and snack bars; 16
+  for cards, list groups and sheets; pills for filter chips; circles for icon
+  seats and the buttons in a bar.
 - **Space:** 4, 8, 12, 16, 20. Page margin 16. Touch targets at least 48 × 48.
 - **Shadow:** only on what floats: the floating button and the "new entries"
   button.
-- **Type:** the platform's font, because bundled fonts would add weight to every
-  app. Titles 20, row titles 14, supporting text 12, code 12.5. Devahita's 15
-  minimum is not used here: developers need more rows on screen. Nothing is
-  smaller than 12, and all text follows the system text size.
+- **Type:** Figtree. Password title 28, page titles 20, section titles, buttons
+  and list rows 17, fields and chips 16, other text 15. The words of an empty
+  state are in Comfortaa 17. An app's own theme keeps its own fonts.
+- **Log rows are smaller:** 14 and 12, below Devahita's minimum of 15, because
+  developers need many rows on screen. Nothing is smaller than 12, and all text
+  follows the system text size.
+
+### Code
+
+What is code looks like code: monospace, 12.5, or 14 in a log row. That is JSON,
+headers, URLs, stack traces, stored and live values, and the first line of a row
+that shows a path, a storage key or a page name. It never stands on a gradient.
+Log messages are sentences, so they use Figtree.
+
+## Components
+
+They are in `lib/src/console/ui/`. What Material can already draw this way is
+styled in `NetraTheme` instead: buttons, chips, fields, list rows and snack bars.
+
+| Component | Where |
+|---|---|
+| `NetraBar`: 68 high, round buttons | Every page |
+| `showNetraSheet`: title, close button, rows | Menus, where there is one pane |
+| `netraConfirm`: a sheet with two buttons | Changing the environment |
+| `NetraSegments`: boxes that stack for large text | Response and request |
+| `NetraListGroup`: rows on one card | Environments, live values |
+| `NetraInfoRow`, `NetraStatusPill` | Facts about an entry |
+| `NetraShimmer` | While a live value is read |
+
+- With two panes a menu opens at its button, because a sheet would be far away.
+- The sheet is not Material's, which fails in an app without Material.
 
 ## Gradients
 
-Four of the six Devahita gradients have a place. All are still pictures.
+Four of the six Devahita gradients have a place. They move on the password screen
+and in empty states, and are still everywhere else.
 
 | Gradient | Where | Text on it |
 |---|---|---|
@@ -87,6 +117,11 @@ Beras are not used: harvest colours have no meaning in a debug console.
 - Text and icons stay off the highlight. On the base colours, ivory has at least
   6.5:1 contrast and ink at least 11:1. A test keeps it above 4.5:1 on the faded
   highlight too, which large text can reach.
+- **Moving:** a shader lets the colours drift for 14 seconds, slowing down until
+  they rest, so an open page costs nothing. It draws one pixel for each logical
+  pixel, 30 times a second. Its colours are the base and the highlight at 38%, so
+  text stays readable. With reduced motion, or if the shader does not load, the
+  still gradient shows.
 - The app bar's own buttons sit at the top end corner, so there the highlight
   is at most 25% opaque. Elsewhere it is at most 38%.
 - Never use a gradient behind the list, details, JSON, search, chips or buttons
@@ -94,23 +129,24 @@ Beras are not used: harvest colours have no meaning in a debug console.
 
 ## Colourful icons
 
-Each kind of entry has a round seat with a Material icon. The hue tells what
+Each kind of entry has a round seat with a duotone Phosphor icon: lines over a
+fill of 20%. The hue tells what
 **kind** of entry it is. Green, amber and red are kept for **status**, so no
 kind uses them.
 
-| Kind | Icon (`Icons.`) | Light: icon on seat | Dark: icon on seat |
+| Kind | Icon (`NetraDuotone.`) | Light: icon on seat | Dark: icon on seat |
 |---|---|---|---|
-| Network | `swap_vert_rounded` | `#1F5FB4` on `#DCE9FB` *Netra* | `#9CC3F5` on `#1F4474` *Netra* |
-| Logs | `notes_rounded` | `#0B2E59` on `#DFE7F1` | `#E1EDFF` on `#2C4D7B` |
-| Storage | `storage_rounded` | `#0B6E75` on `#D8F0F1` *Netra* | `#7FD6DB` on `#164A55` *Netra* |
-| Navigation | `alt_route_rounded` | `#6A45B8` on `#EAE3F9` *Netra* | `#CDB8FF` on `#40376F` *Netra* |
-| Live values | `data_object_rounded` | `#13233A` on `#E8B23A` | `#33230A` on `#E8B23A` |
+| Network | `arrows` | `#1F5FB4` on `#DCE9FB` *Netra* | `#9CC3F5` on `#1F4474` *Netra* |
+| Logs | `text` | `#0B2E59` on `#DFE7F1` | `#E1EDFF` on `#2C4D7B` |
+| Storage | `database` | `#0B6E75` on `#D8F0F1` *Netra* | `#7FD6DB` on `#164A55` *Netra* |
+| Navigation | `signpost` | `#6A45B8` on `#EAE3F9` *Netra* | `#CDB8FF` on `#40376F` *Netra* |
+| Live values | `braces` | `#13233A` on `#E8B23A` | `#33230A` on `#E8B23A` |
 
 | Status | Icon | Light | Dark |
 |---|---|---|---|
-| Success | `check_circle_rounded` | `#1F6B42` on `#E3F2EA` | `#84E2B4` on `#1C4A43` |
-| Warning | `warning_rounded` | `#854800` on `#FFEFD2` | `#FFCD75` on `#4A3F2E` |
-| Error | `error_rounded` | `#B0123C` on `#FDE4E9` | `#FFB4C0` on `#52304A` |
+| Success | `check` | `#1F6B42` on `#E3F2EA` | `#84E2B4` on `#1C4A43` |
+| Warning | `warning` | `#854800` on `#FFEFD2` | `#FFCD75` on `#4A3F2E` |
+| Error | `cross` | `#B0123C` on `#FDE4E9` | `#FFB4C0` on `#52304A` |
 
 All pairs have at least 5:1 contrast.
 
@@ -118,12 +154,12 @@ All pairs have at least 5:1 contrast.
   tag (`GET`, `WARN`, `DB`) starts the supporting line, so no words are lost.
 - **Problem row:** a warning or error message uses the status seat. A failed
   request keeps its network seat, and its status code is red, as today.
-- **Filter chips:** an 18 icon in the kind's colour. In a selected chip it takes
+- **Filter chips:** a 20 icon in the kind's colour. In a selected chip it takes
   the `onPrimary` colour.
 - **Details:** the same seat, 44, beside the title.
 - **Tools menu:** an app's own tools use the icon colour of Logs, as Netra cannot know what
   they mean.
-- **Actions stay one colour:** back, copy, share, search and close. If
+- **Actions** use Phosphor's regular style. They stay one colour: back, copy, share, search and close. If
   everything is colourful, nothing stands out.
 - Seats are hidden from screen readers, because the words say the same.
 
@@ -146,6 +182,8 @@ Curve: `Cubic(.16, 1, .3, 1)`.
 | Tree/Text or Response/Request is switched | New content fades in | 150 ms |
 | A live value is refreshed | Icon turns until the value is read | 600 ms a turn |
 | The password is wrong | Field moves 6 sideways, twice | 300 ms |
+| A sheet opens | Slides up | 300 ms |
+| An empty state or the password screen appears | Its gradient drifts, then rests | 14 s |
 | An entry is chosen on a tablet | Row tint blends, details fade in | 200 / 150 ms |
 
 - **Reduced motion:** with `MediaQuery.disableAnimations` on, every time above is
@@ -153,7 +191,7 @@ Curve: `Cubic(.16, 1, .3, 1)`.
 - **Filter numbers** fade only when the last change was over a second ago.
 - **Bursts:** if more than three entries arrive in one update, or the last
   highlight is still running, there is no highlight. A busy log must not flicker.
-- **Nothing runs while idle.** No endless animation, and none over the host app
+- **Nothing runs while idle.** No endless animation, except while a value is read, and none over the host app
   except while the floating button is touched.
 - **Never wait for motion.** The content can be tapped straight away.
 - Page changes keep the platform's own transition.

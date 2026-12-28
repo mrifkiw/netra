@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_motion.dart';
 import 'package:netra/src/console/netra_shell.dart';
+import 'package:netra/src/console/ui/netra_icons.dart';
 import 'package:netra/src/netra.dart';
 
 /// Makes [child] a little smaller while it is touched.
@@ -269,7 +270,7 @@ class _NetraCopyButtonState extends State<NetraCopyButton>
           duration: NetraMotion.of(context, NetraMotion.select),
           switchInCurve: NetraMotion.curve,
           child: Icon(
-            _isDone ? Icons.check_rounded : Icons.copy_rounded,
+            _isDone ? NetraIcons.check : NetraIcons.copy,
             key: ValueKey(_isDone),
             size: widget.size,
           ),

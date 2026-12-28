@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_shell.dart';
+import 'package:netra/src/console/ui/netra_bar.dart';
+import 'package:netra/src/console/ui/netra_icons.dart';
+import 'package:netra/src/console/ui/netra_list_group.dart';
+import 'package:netra/src/console/ui/netra_sheet.dart';
 import 'package:netra/src/models/netra_environment.dart';
 import 'package:netra/src/models/netra_level.dart';
 import 'package:netra/src/netra.dart';
@@ -31,29 +35,15 @@ class _NetraEnvironmentsScreenState extends State<NetraEnvironmentsScreen> {
     final from = widget.environments.current();
     if (_next != null || next.name == from) return;
 
-    final isSure = await showDialog<bool>(
-      context: context,
-      useRootNavigator: false,
-      routeSettings: const RouteSettings(name: '/netra_environment_confirm'),
-      builder: (context) => AlertDialog(
-        backgroundColor: Theme.of(context).cardColor,
-        title: Text(strings.switchTitle(next.name)),
-        content: Text(strings.switchBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            style: TextButton.styleFrom(minimumSize: netraButtonSize),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(minimumSize: netraButtonSize),
-            child: Text(strings.switchAction),
-          ),
-        ],
-      ),
+    final isSure = await netraConfirm(
+      context,
+      routeName: '/netra_environment_confirm',
+      title: strings.switchTitle(next.name),
+      body: strings.switchBody,
+      confirm: strings.switchAction,
+      cancel: strings.cancel,
     );
-    if (isSure != true || !mounted || _next != null) return;
+    if (!isSure || !mounted || _next != null) return;
 
     setState(() {
       _next = next;
@@ -90,20 +80,24 @@ class _NetraEnvironmentsScreenState extends State<NetraEnvironmentsScreen> {
           final theme = Theme.of(context);
           final current = widget.environments.current();
           return Scaffold(
-            appBar: AppBar(
-              leading: const BackButton(),
+            appBar: NetraBar(
               title: Text(widget.instance.strings.environment),
             ),
             body: SafeArea(
               top: false,
               child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 children: [
-                  for (final environment in widget.environments.all)
-                    _row(
-                      context,
-                      environment,
-                      isCurrent: environment.name == current,
-                    ),
+                  NetraListGroup(
+                    children: [
+                      for (final environment in widget.environments.all)
+                        _row(
+                          context,
+                          environment,
+                          isCurrent: environment.name == current,
+                        ),
+                    ],
+                  ),
                   if (_error != null)
                     Padding(
                       padding: const EdgeInsets.all(16),
@@ -135,16 +129,13 @@ class _NetraEnvironmentsScreenState extends State<NetraEnvironmentsScreen> {
       inMutuallyExclusiveGroup: true,
       checked: isCurrent,
       child: ListTile(
-        minVerticalPadding: 12,
         leading: identical(_next, environment)
             ? const SizedBox.square(
                 dimension: 24,
                 child: CircularProgressIndicator(strokeWidth: 2.5),
               )
             : Icon(
-                isCurrent
-                    ? Icons.radio_button_checked_rounded
-                    : Icons.radio_button_unchecked_rounded,
+                isCurrent ? NetraIcons.radioOn : NetraIcons.radioOff,
                 color: isCurrent ? colors.primary : colors.onSurfaceVariant,
               ),
         title: Text(environment.name),

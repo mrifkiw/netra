@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_auth_screen.dart';
 import 'package:netra/src/console/netra_button_controller.dart';
 import 'package:netra/src/console/netra_strings.dart';
+import 'package:netra/src/console/ui/netra_icons.dart';
 import 'package:netra/src/extensions/route_extensions.dart';
 import 'package:netra/src/models/navigation_action.dart';
 import 'package:netra/src/models/netra_entry.dart';
@@ -52,7 +53,7 @@ class Netra {
     if (customTab != null)
       NetraTool(
         label: strings.customTool,
-        icon: Icons.extension_rounded,
+        icon: NetraIcons.extension,
         // ignore: deprecated_member_use_from_same_package
         builder: (_) => customTab!,
       ),

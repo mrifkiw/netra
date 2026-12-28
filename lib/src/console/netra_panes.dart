@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_shell.dart';
+import 'package:netra/src/console/ui/netra_bar.dart';
 import 'package:netra/src/netra.dart';
 
 /// A list with its details beside it where both fit, or only the list. Both
@@ -20,14 +21,22 @@ class NetraPanes extends StatelessWidget {
   static bool areTwo(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_PaneScope>()!.areTwo;
 
+  /// Whether the window has room for two panes, also outside them.
+  static bool haveRoom(BuildContext context) =>
+      _fit(context, MediaQuery.sizeOf(context).width);
+
+  static bool _fit(BuildContext context, double width) {
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return width / textScale >= 720 &&
+        // Of the window, as a keyboard makes the space here smaller.
+        MediaQuery.sizeOf(context).height >= 480;
+  }
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
-          final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-          final areTwo = width / textScale >= 720 &&
-              // Of the window, as a keyboard makes the space here smaller.
-              MediaQuery.sizeOf(context).height >= 480;
+          final areTwo = _fit(context, width);
           final listWidth =
               areTwo ? min(max(width * .38, 320.0), 420.0) : width;
           final isLtr = Directionality.of(context) == TextDirection.ltr;
@@ -131,13 +140,7 @@ class NetraDetailsFrame extends StatelessWidget {
       return NetraShell(
         instance: instance,
         builder: (context) => Scaffold(
-          appBar: AppBar(
-            leading: const BackButton(),
-            // Narrow screens need the room for the title.
-            titleSpacing: 0,
-            title: title,
-            actions: actions(context),
-          ),
+          appBar: NetraBar(title: title, actions: actions(context)),
           body: body(context),
         ),
       );

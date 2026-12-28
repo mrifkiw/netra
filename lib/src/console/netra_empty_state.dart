@@ -39,7 +39,7 @@ class NetraEmptyState extends StatelessWidget {
           Text(
             body!,
             textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium!.copyWith(
+            style: NetraTexts.casualOf(context).copyWith(
               color: gradient?.foreground ?? theme.colorScheme.onSurfaceVariant,
             ),
           ),
@@ -60,6 +60,7 @@ class NetraEmptyState extends StatelessWidget {
               else
                 NetraGradientBox(
                   gradient,
+                  isMoving: true,
                   borderRadius: NetraRadius.card,
                   padding: const EdgeInsets.fromLTRB(24, 40, 24, 32),
                   child: texts,

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:netra/src/console/netra_colors.dart';
 import 'package:netra/src/console/netra_effects.dart';
 import 'package:netra/src/console/netra_icon_seat.dart';
 import 'package:netra/src/console/netra_panes.dart';
 import 'package:netra/src/console/netra_section.dart';
 import 'package:netra/src/console/netra_shell.dart';
+import 'package:netra/src/console/ui/netra_icons.dart';
+import 'package:netra/src/console/ui/netra_info_row.dart';
+import 'package:netra/src/console/ui/netra_segments.dart';
 import 'package:netra/src/extensions/entry_extensions.dart';
 import 'package:netra/src/extensions/object_extensions.dart';
 import 'package:netra/src/models/netra_entry.dart';
@@ -78,7 +80,7 @@ class _NetraEntryDetailsScreenState extends State<NetraEntryDetailsScreen> {
             items: () => [
               if (_isFullRequest)
                 NetraMenuItem(
-                  Icons.terminal_rounded,
+                  NetraIcons.terminal,
                   strings.copyCurl,
                   () => netraCopy(
                     context,
@@ -88,7 +90,7 @@ class _NetraEntryDetailsScreenState extends State<NetraEntryDetailsScreen> {
                 ),
               if (instance.onShare != null)
                 NetraMenuItem(
-                  Icons.share_rounded,
+                  NetraIcons.share,
                   strings.share,
                   () => instance.onShare!('$entry'),
                 ),
@@ -155,8 +157,7 @@ class _NetraEntryDetailsScreenState extends State<NetraEntryDetailsScreen> {
   Widget _facts(BuildContext context) {
     final entry = _entry;
     final strings = widget.instance.strings;
-    final colors = Theme.of(context).colorScheme;
-    final facts = <(String, String, Color?)>[
+    final facts = <(String, String, NetraIcon?)>[
       if (entry is NetworkNetraEntry) ...[
         (
           strings.status,
@@ -164,9 +165,9 @@ class _NetraEntryDetailsScreenState extends State<NetraEntryDetailsScreen> {
               ? strings.noResponse
               : entry.statusLabel,
           entry.isProblem
-              ? colors.error
+              ? NetraIcon.error
               : entry.isSuccess
-                  ? NetraColors.of(context).success
+                  ? NetraIcon.success
                   : null,
         ),
         if (entry.response.statusCode != null && entry.response.error != null)
@@ -177,8 +178,8 @@ class _NetraEntryDetailsScreenState extends State<NetraEntryDetailsScreen> {
           strings.level,
           entry.level.name,
           switch (entry.level) {
-            NetraLevel.error => colors.error,
-            NetraLevel.warning => NetraColors.of(context).warning,
+            NetraLevel.error => NetraIcon.error,
+            NetraLevel.warning => NetraIcon.warning,
             _ => null,
           },
         ),
@@ -196,40 +197,12 @@ class _NetraEntryDetailsScreenState extends State<NetraEntryDetailsScreen> {
       ],
     ];
 
-    final value = Theme.of(context).textTheme.bodyMedium!.copyWith(
-          color: colors.onSurface,
-          fontFeatures: netraTabular,
-        );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Column(
         children: [
-          for (final (name, text, color) in facts)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: Text(name, style: _muted(context)),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 5,
-                    child: Text(
-                      text,
-                      style: color == null
-                          ? value
-                          : value.copyWith(
-                              color: color,
-                              fontWeight: FontWeight.w600,
-                            ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          for (final (name, text, status) in facts)
+            NetraInfoRow(name, text, status: status),
         ],
       ),
     );
@@ -239,15 +212,10 @@ class _NetraEntryDetailsScreenState extends State<NetraEntryDetailsScreen> {
     final strings = widget.instance.strings;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-      child: SegmentedButton<bool>(
-        showSelectedIcon: false,
-        segments: [
-          ButtonSegment(value: false, label: Text(strings.response)),
-          ButtonSegment(value: true, label: Text(strings.request)),
-        ],
-        selected: {_showsRequest},
-        onSelectionChanged: (value) =>
-            setState(() => _showsRequest = value.single),
+      child: NetraSegments<bool>(
+        options: [(false, strings.response), (true, strings.request)],
+        selected: _showsRequest,
+        onSelected: (value) => setState(() => _showsRequest = value),
       ),
     );
   }
@@ -257,7 +225,7 @@ class _NetraEntryDetailsScreenState extends State<NetraEntryDetailsScreen> {
     final strings = widget.instance.strings;
     return [
       if (entry is NetworkNetraEntry)
-        NetraSection(strings.url, entry.request.url),
+        NetraSection(strings.url, entry.request.url, isCode: true),
       if (entry is PlainNetraEntry) ...[
         NetraSection(strings.message, entry.message),
         if (entry.stackTrace != null)
@@ -267,7 +235,7 @@ class _NetraEntryDetailsScreenState extends State<NetraEntryDetailsScreen> {
         NetraSection(entry.target, entry.value.prettyJson,
             value: entry.value, isCode: true),
       if (entry is NavigatorNetraEntry) ...[
-        NetraSection(entry.action.name, entry.routeName),
+        NetraSection(entry.action.name, entry.routeName, isCode: true),
         if (entry.arguments != null)
           NetraSection(
             strings.arguments,

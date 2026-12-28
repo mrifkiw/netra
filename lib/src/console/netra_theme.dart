@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_colors.dart';
 import 'package:netra/src/console/netra_gradients.dart';
+import 'package:netra/src/console/ui/netra_icons.dart';
 
 /// Corner sizes.
 abstract final class NetraRadius {
@@ -88,71 +89,142 @@ abstract final class NetraTheme {
     required NetraGradient empty,
   }) {
     const shape = RoundedRectangleBorder(borderRadius: NetraRadius.control);
-    // For its text styles, which know the platform's font.
-    final base = ThemeData(useMaterial3: true, colorScheme: scheme);
-    final label = base.textTheme.labelLarge!;
+    final ink = scheme.onSurface;
+    final button = _text(17, FontWeight.w600, height: 1.25);
+    final field = _text(16, FontWeight.w400, color: ink);
+    OutlineInputBorder outline(Color color, double width) => OutlineInputBorder(
+          borderRadius: NetraRadius.control,
+          borderSide: BorderSide(color: color, width: width),
+        );
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
+      fontFamily: _family,
+      textTheme: TextTheme(
+        headlineSmall: _text(28, FontWeight.w600, height: 1.2, color: ink),
+        titleLarge: _text(20, FontWeight.w600, height: 1.3, color: ink),
+        titleMedium: _text(17, FontWeight.w600, height: 1.35, color: ink),
+        titleSmall: _text(17, FontWeight.w600, height: 1.35, color: ink),
+        bodyLarge: field,
+        bodyMedium: _text(15, FontWeight.w400, color: ink),
+        bodySmall: _text(12, FontWeight.w400, height: 1.35, color: ink),
+        labelLarge: _text(16, FontWeight.w500, height: 1.25, color: ink),
+      ),
+      extensions: [
+        colors,
+        NetraGradients(empty: empty),
+        const NetraTexts(casual: casual),
+      ],
       scaffoldBackgroundColor: scheme.surface,
       cardColor: card,
       dividerColor: scheme.outlineVariant,
-      extensions: [colors, NetraGradients(empty: empty)],
+      splashFactory: NoSplash.splashFactory,
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (_) => const Icon(NetraIcons.back),
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surface,
-        foregroundColor: scheme.onSurface,
+        foregroundColor: ink,
         elevation: 0,
         scrolledUnderElevation: 0,
-        titleTextStyle: base.textTheme.titleLarge!.copyWith(
-          color: scheme.onSurface,
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-        ),
+        titleTextStyle: _text(20, FontWeight.w600, height: 1.2, color: ink),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: card,
-        border: OutlineInputBorder(
-          borderRadius: NetraRadius.control,
-          borderSide: BorderSide(color: scheme.outline),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: NetraRadius.control,
-          borderSide: BorderSide(color: scheme.outline),
-        ),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        hintStyle: field.copyWith(color: scheme.onSurfaceVariant),
+        errorStyle: _text(15, FontWeight.w500, color: scheme.error),
+        errorMaxLines: 3,
+        border: outline(scheme.outline, 1.5),
+        enabledBorder: outline(scheme.outline, 1.5),
+        focusedBorder: outline(scheme.primary, 3),
+        errorBorder: outline(scheme.error, 1.5),
+        focusedErrorBorder: outline(scheme.error, 3),
       ),
       chipTheme: ChipThemeData(
         shape: const StadiumBorder(),
-        side: BorderSide(color: scheme.outline),
-        backgroundColor: card,
+        side: BorderSide(color: scheme.outline, width: 1.5),
+        backgroundColor: scheme.surface,
         selectedColor: scheme.primary,
-        labelStyle: label.copyWith(color: scheme.onSurface),
-        secondaryLabelStyle: label.copyWith(color: scheme.onPrimary),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+        labelStyle: _text(16, FontWeight.w500, height: 1.25, color: ink),
+        secondaryLabelStyle:
+            _text(16, FontWeight.w500, height: 1.25, color: scheme.onPrimary),
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(shape: shape),
+        style: FilledButton.styleFrom(shape: shape, textStyle: button),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(shape: shape),
+        style: TextButton.styleFrom(shape: shape, textStyle: button),
       ),
-      segmentedButtonTheme: SegmentedButtonThemeData(
-        style: SegmentedButton.styleFrom(
-          shape: shape,
-          backgroundColor: card,
-          foregroundColor: scheme.onSurface,
-          selectedBackgroundColor: scheme.primary,
-          selectedForegroundColor: scheme.onPrimary,
-        ),
+      listTileTheme: ListTileThemeData(
+        titleTextStyle: _text(17, FontWeight.w500, height: 1.35, color: ink),
+        subtitleTextStyle:
+            _text(15, FontWeight.w400, color: scheme.onSurfaceVariant),
+        iconColor: ink,
+        minVerticalPadding: 14,
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: card,
         surfaceTintColor: Colors.transparent,
         shape: shape,
       ),
-      snackBarTheme: const SnackBarThemeData(
+      snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        elevation: 0,
         shape: shape,
+        contentTextStyle:
+            _text(16, FontWeight.w400, color: scheme.onInverseSurface),
       ),
     );
   }
+
+  static const _family = 'packages/netra/Figtree';
+
+  /// Light, friendly text. Never data or errors.
+  static const casual = TextStyle(
+    fontFamily: 'packages/netra/Comfortaa',
+    fontFamilyFallback: [_family],
+    fontSize: 17,
+    height: 1.5,
+  );
+
+  static TextStyle _text(
+    double size,
+    FontWeight weight, {
+    double height = 1.45,
+    Color? color,
+  }) =>
+      TextStyle(
+        fontFamily: _family,
+        fontSize: size,
+        fontWeight: weight,
+        height: height,
+        letterSpacing: 0,
+        color: color,
+      );
+}
+
+/// Text styles Material has no name for. Only the console's own theme has
+/// them, so any other theme keeps its own fonts.
+@immutable
+class NetraTexts extends ThemeExtension<NetraTexts> {
+  const NetraTexts({required this.casual});
+
+  final TextStyle casual;
+
+  static TextStyle casualOf(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.extension<NetraTexts>()?.casual ?? theme.textTheme.bodyMedium!;
+  }
+
+  @override
+  NetraTexts copyWith({TextStyle? casual}) =>
+      NetraTexts(casual: casual ?? this.casual);
+
+  @override
+  NetraTexts lerp(NetraTexts? other, double t) =>
+      other == null || t < 0.5 ? this : other;
 }

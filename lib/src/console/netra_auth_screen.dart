@@ -4,6 +4,8 @@ import 'package:netra/src/console/netra_effects.dart';
 import 'package:netra/src/console/netra_gradients.dart';
 import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/console/netra_theme.dart';
+import 'package:netra/src/console/ui/netra_bar.dart';
+import 'package:netra/src/console/ui/netra_icons.dart';
 import 'package:netra/src/netra.dart';
 
 /// Asks for the password when there is one, then shows the console.
@@ -49,7 +51,7 @@ class _NetraAuthScreenState extends State<NetraAuthScreen> {
     return NetraShell(
       instance: instance,
       builder: (context) => Scaffold(
-        appBar: AppBar(leading: const BackButton()),
+        appBar: const NetraBar(),
         body: SafeArea(
           child: Align(
             alignment: Alignment.topCenter,
@@ -60,6 +62,7 @@ class _NetraAuthScreenState extends State<NetraAuthScreen> {
                 children: [
                   NetraGradientBox(
                     NetraGradient.samudraBulir,
+                    isMoving: true,
                     borderRadius: NetraRadius.card,
                     padding: const EdgeInsets.fromLTRB(20, 56, 20, 20),
                     child: Semantics(
@@ -75,33 +78,41 @@ class _NetraAuthScreenState extends State<NetraAuthScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
+                  // The field says it too.
+                  ExcludeSemantics(
+                    child: Text(
+                      strings.password,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   NetraRounds.shake(
                     count: _wrongs,
-                    child: TextField(
-                      controller: _controller,
-                      focusNode: _focus,
-                      autofocus: true,
-                      obscureText: _isObscured,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      textInputAction: TextInputAction.go,
-                      onChanged: (_) {
-                        if (_isWrong) setState(() => _isWrong = false);
-                      },
-                      onSubmitted: (_) => _submit(),
-                      decoration: InputDecoration(
-                        labelText: strings.password,
-                        errorText: _isWrong ? strings.wrongPassword : null,
-                        suffixIcon: IconButton(
-                          tooltip: _isObscured
-                              ? strings.showPassword
-                              : strings.hidePassword,
-                          onPressed: () =>
-                              setState(() => _isObscured = !_isObscured),
-                          icon: Icon(
-                            _isObscured
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
+                    child: Semantics(
+                      label: strings.password,
+                      child: TextField(
+                        controller: _controller,
+                        focusNode: _focus,
+                        autofocus: true,
+                        obscureText: _isObscured,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        textInputAction: TextInputAction.go,
+                        onChanged: (_) {
+                          if (_isWrong) setState(() => _isWrong = false);
+                        },
+                        onSubmitted: (_) => _submit(),
+                        decoration: InputDecoration(
+                          errorText: _isWrong ? strings.wrongPassword : null,
+                          suffixIcon: IconButton(
+                            tooltip: _isObscured
+                                ? strings.showPassword
+                                : strings.hidePassword,
+                            onPressed: () =>
+                                setState(() => _isObscured = !_isObscured),
+                            icon: Icon(
+                              _isObscured ? NetraIcons.show : NetraIcons.hide,
+                            ),
                           ),
                         ),
                       ),

@@ -5,6 +5,10 @@ import 'package:netra/src/console/netra_icon_seat.dart';
 import 'package:netra/src/console/netra_panes.dart';
 import 'package:netra/src/console/netra_section.dart';
 import 'package:netra/src/console/netra_shell.dart';
+import 'package:netra/src/console/ui/netra_bar.dart';
+import 'package:netra/src/console/ui/netra_icons.dart';
+import 'package:netra/src/console/ui/netra_list_group.dart';
+import 'package:netra/src/console/ui/netra_shimmer.dart';
 import 'package:netra/src/extensions/object_extensions.dart';
 import 'package:netra/src/models/netra_inspector.dart';
 import 'package:netra/src/netra.dart';
@@ -51,21 +55,26 @@ class _NetraLiveValuesScreenState extends State<NetraLiveValuesScreen> {
     return NetraShell(
       instance: instance,
       builder: (context) => Scaffold(
-        appBar: AppBar(
-          leading: const BackButton(),
-          title: Text(instance.strings.liveValues),
-        ),
+        appBar: NetraBar(title: Text(instance.strings.liveValues)),
         body: NetraPanes(
-          list: ListView.builder(
-            itemCount: inspectors.length,
-            itemBuilder: (context, index) => ValueListenableBuilder(
-              valueListenable: _chosen,
-              builder: (context, chosen, _) => _row(
-                context,
-                inspectors[index],
-                isChosen: identical(chosen, inspectors[index]),
+          list: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16) +
+                EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+            children: [
+              ValueListenableBuilder(
+                valueListenable: _chosen,
+                builder: (context, chosen, _) => NetraListGroup(
+                  children: [
+                    for (final inspector in inspectors)
+                      _row(
+                        context,
+                        inspector,
+                        isChosen: identical(chosen, inspector),
+                      ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
           details: ValueListenableBuilder(
             valueListenable: _chosen,
@@ -96,7 +105,7 @@ class _NetraLiveValuesScreenState extends State<NetraLiveValuesScreen> {
     return ListTile(
       leading: const NetraIconSeat(NetraIcon.live),
       title: Text(inspector.name),
-      trailing: areTwo ? null : const Icon(Icons.chevron_right_rounded),
+      trailing: areTwo ? null : const Icon(NetraIcons.next),
       selected: areTwo && isChosen,
       selectedColor: colors.onSecondaryContainer,
       selectedTileColor: colors.secondaryContainer,
@@ -194,12 +203,12 @@ class _NetraLiveValueScreenState extends State<NetraLiveValueScreen> {
           icon: NetraRounds.turn(
             count: _reads,
             isBusy: _isReading,
-            child: const Icon(Icons.refresh_rounded),
+            child: const Icon(NetraIcons.refresh),
           ),
         ),
       ],
       body: (context) => section == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const NetraShimmer()
           : SafeArea(
               top: false,
               bottom: false,

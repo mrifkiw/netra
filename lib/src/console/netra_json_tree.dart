@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_motion.dart';
 import 'package:netra/src/console/netra_shell.dart';
+import 'package:netra/src/console/ui/netra_icons.dart';
 import 'package:netra/src/extensions/object_extensions.dart';
 import 'package:netra/src/netra.dart';
 
@@ -141,7 +142,7 @@ class _NetraJsonTreeState extends State<NetraJsonTree> {
                                 NetraMotion.of(context, NetraMotion.quick),
                             curve: NetraMotion.curve,
                             child: Icon(
-                              Icons.chevron_right_rounded,
+                              NetraIcons.next,
                               size: 20,
                               color: colors.onSurfaceVariant,
                             ),

@@ -84,6 +84,8 @@ final Netra netra = Netra(
 );
 ```
 
+Netra brings its own fonts, icons and a shader, about 315 KB in your app. They are bundled, so nothing is downloaded and no package is added. With your own `theme`, the console uses your fonts.
+
 The status colours and the icon colour of each kind of entry come from `NetraColors`. To change them, add `NetraColors.light.copyWith(...)` to the extensions of the theme you pass. Gradients belong to the console's own look and do not show with another theme. Your own tools keep your app's theme.
 
 On a tablet, or in any window that is wide enough, the list and the details stand side by side. With reduced motion turned on in the system, nothing in the console moves.

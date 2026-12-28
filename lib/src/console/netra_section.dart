@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_effects.dart';
 import 'package:netra/src/console/netra_json_tree.dart';
 import 'package:netra/src/console/netra_shell.dart';
+import 'package:netra/src/console/ui/netra_icons.dart';
 import 'package:netra/src/netra.dart';
 
 /// A titled piece of text, shown as a tree when it is a map or list.
@@ -58,7 +59,7 @@ class NetraSection {
               tooltip: switchLabel,
               onPressed: onSwitch,
               icon: Icon(
-                showsText ? Icons.account_tree_outlined : Icons.notes_rounded,
+                showsText ? NetraIcons.tree : NetraIcons.text,
               ),
             )
           else
