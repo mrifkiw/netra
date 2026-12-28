@@ -1,6 +1,6 @@
 # Plan: Devahita console
 
-Status: proposed, 2026-12-28.
+Status: built, 2026-12-28.
 Suggested branch: `feat/devahita-console`, from `main`.
 Suggested version: 0.5.0.
 

@@ -6,7 +6,8 @@ Netra (Sanskrit for "eye") is a fork of [Logarte](https://github.com/kamranbekir
 
 ## 📦 Features
 - 🚀 **In-app console**: One list of everything that happens, with filters and search near your thumb
-- 🎨 **Fits your app**: Uses your app's colours, font and light or dark mode
+- 🎨 **Easy to read**: A coloured icon for each kind of entry, in light and dark, or with your app's own theme
+- 📐 **Phone and tablet**: List and details side by side where there is room
 - 🔒 **Access control**: Optional password protection
 - 🙈 **Redaction**: Passwords and tokens are hidden before anything is stored
 - 📡 **Network inspector**: Track API calls and responses
@@ -20,7 +21,9 @@ Netra (Sanskrit for "eye") is a fork of [Logarte](https://github.com/kamranbekir
 
 |Console|API Request|Password|
 |---|---|---|
-|<img width="200" src="https://github.com/mrifkiw/netra/blob/main/res/s1.png?raw=true"/>|<img width="200" src="https://github.com/mrifkiw/netra/blob/main/res/s2.png?raw=true"/>|<img width="200" src="https://github.com/mrifkiw/netra/blob/main/res/s3.png?raw=true"/>
+|<img width="200" src="https://github.com/mrifkiw/netra/blob/main/res/s1.png?raw=true"/>|<img width="200" src="https://github.com/mrifkiw/netra/blob/main/res/s2.png?raw=true"/>|<img width="200" src="https://github.com/mrifkiw/netra/blob/main/res/s3.png?raw=true"/>|
+
+<img width="620" src="https://github.com/mrifkiw/netra/blob/main/res/s4.png?raw=true"/>
 
 ## 🪚 Usage
 
@@ -71,16 +74,18 @@ final Netra netra = Netra(
 
 ### Look and texts
 
-The console uses your app's theme. To give it another theme, or to translate it:
+The console has its own look, light or dark like your app. To use your app's theme instead, or to translate the texts:
 
 ```dart
 final Netra netra = Netra(
-  theme: (context) => ThemeData.dark(),
+  theme: Theme.of, // or any other ThemeData
   strings: const NetraStrings(title: 'Konsol', search: 'Cari'),
 );
 ```
 
-Success and warning colours come from `NetraColors`. Add your own to `ThemeData.extensions` to replace them.
+The status colours and the icon colour of each kind of entry come from `NetraColors`. To change them, add `NetraColors.light.copyWith(...)` to the extensions of the theme you pass. Gradients belong to the console's own look and do not show with another theme. Your own tools keep your app's theme.
+
+On a tablet, or in any window that is wide enough, the list and the details stand side by side. With reduced motion turned on in the system, nothing in the console moves.
 
 ### Enable the debug console
 

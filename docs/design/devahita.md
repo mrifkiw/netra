@@ -1,6 +1,6 @@
 # Netra console design: Devahita
 
-Status: proposed, 2026-12-28. Not built yet; the steps are in
+Status: built in 0.5.0, following
 [the plan](../plan/devahita-console.md).
 
 These are the lasting rules for how the console looks, moves and adapts. The
@@ -36,8 +36,8 @@ here, because Devahita has no value for that use.
 | On tint | `#0B2E59` | `#E1EDFF` | `onSecondaryContainer` |
 | Gold: accent only | `#E8B23A` | `#E8B23A` | `tertiary` |
 | On gold | `#13233A` | `#33230A` | `onTertiary` |
-| Ground: page | `#F7F4EC` | `#12263F` | `surface` |
-| Surface: list, cards, menus | `#FFFFFF` | `#1B3453` | component themes |
+| Ground: page, list and details | `#F7F4EC` | `#12263F` | `surface` |
+| Surface: menus, inputs, chips | `#FFFFFF` | `#1B3453` | `ThemeData.cardColor` |
 | Ink: main text | `#13233A` | `#F3F7FD` | `onSurface` |
 | Soft: supporting text | `#44536A` | `#C0CEE1` | `onSurfaceVariant` |
 | Edge: control outlines | `#5A6B82` | `#8FA6C3` | `outline` |
@@ -85,10 +85,10 @@ Beras are not used: harvest colours have no meaning in a debug console.
 - Draw the base as a `LinearGradient` and the highlight as a `RadialGradient`
   that fades out from the top end corner.
 - Text and icons stay off the highlight. On the base colours, ivory has at least
-  6.5:1 contrast and ink at least 11:1. On the highlights either can fall below
-  4.5:1.
+  6.5:1 contrast and ink at least 11:1. A test keeps it above 4.5:1 on the faded
+  highlight too, which large text can reach.
 - The app bar's own buttons sit at the top end corner, so there the highlight
-  is at most 25% opaque.
+  is at most 25% opaque. Elsewhere it is at most 38%.
 - Never use a gradient behind the list, details, JSON, search, chips or buttons
   with text.
 
@@ -121,7 +121,7 @@ All pairs have at least 5:1 contrast.
 - **Filter chips:** an 18 icon in the kind's colour. In a selected chip it takes
   the `onPrimary` colour.
 - **Details:** the same seat, 44, beside the title.
-- **Tools:** an app's own tools use the Logs colours, as Netra cannot know what
+- **Tools menu:** an app's own tools use the icon colour of Logs, as Netra cannot know what
   they mean.
 - **Actions stay one colour:** back, copy, share, search and close. If
   everything is colourful, nothing stands out.
@@ -150,6 +150,7 @@ Curve: `Cubic(.16, 1, .3, 1)`.
 
 - **Reduced motion:** with `MediaQuery.disableAnimations` on, every time above is
   zero and there is no vibration. The end state is the same.
+- **Filter numbers** fade only when the last change was over a second ago.
 - **Bursts:** if more than three entries arrive in one update, or the last
   highlight is still running, there is no highlight. A busy log must not flicker.
 - **Nothing runs while idle.** No endless animation, and none over the host app

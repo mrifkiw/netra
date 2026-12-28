@@ -1,3 +1,16 @@
+# 0.5.0
+
+**Breaking**
+
+* The console has its own look, light or dark like the app, instead of the app's theme. Pass `theme: Theme.of` to keep the app's theme. `NetraColors` in the app's own theme counts only then.
+
+**Added**
+
+* A coloured icon for each kind of entry, in the list, the filters and the details. `NetraColors` holds the colours.
+* Gradients on the main bar, the floating button, the password screen and empty lists.
+* On tablets and other wide windows, the list and the details stand side by side, also for live values.
+* Small movements show what changed, such as a new entry or a copied text. They are off with reduced motion.
+
 # 0.4.0
 
 **Added**
