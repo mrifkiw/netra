@@ -109,6 +109,8 @@ class _NetraButtonState extends State<NetraButton> {
             child: ValueListenableBuilder<int>(
               valueListenable: _controller.newProblems,
               builder: (context, problems, child) => Semantics(
+                // Otherwise the whole layer becomes the button.
+                container: true,
                 button: true,
                 label: [
                   instance.strings.openConsole,
