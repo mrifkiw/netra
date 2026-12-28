@@ -189,7 +189,8 @@ void main() {
       expect(taps, 1);
     });
 
-    testWidgets('attach(visible: false), hiding and floatingButton keep it away',
+    testWidgets(
+        'attach(visible: false), hiding and floatingButton keep it away',
         (tester) async {
       final quiet = build()..attach(visible: false);
       await pump(tester, quiet);
@@ -268,6 +269,15 @@ void main() {
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(find.text('double'), findsOneWidget);
+    });
+
+    testWidgets('is as small for a screen reader as it looks', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester, build());
+      final node = tester.getSemantics(find.bySemanticsLabel('Open console'));
+      expect(node.rect.size, const Size(52, 52));
+      expect(find.bySemanticsLabel('home'), findsOneWidget);
+      semantics.dispose();
     });
 
     testWidgets('counts new problems up to 9+ until the console opens',
@@ -669,8 +679,8 @@ void main() {
       FlutterError.reportError(
         const FlutterErrorDetails(exception: 'image', silent: true),
       );
-      final isHandled = PlatformDispatcher.instance
-          .onError!(StateError('late'), StackTrace.current);
+      final isHandled = PlatformDispatcher.instance.onError!(
+          StateError('late'), StackTrace.current);
       FlutterError.onError = onFlutterError;
       PlatformDispatcher.instance.onError = onError;
 
