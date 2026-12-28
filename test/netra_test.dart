@@ -7,6 +7,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netra/netra.dart';
+import 'package:netra/src/console/netra_empty_state.dart';
+import 'package:netra/src/console/netra_gradients.dart';
 import 'package:netra/src/console/netra_icon_seat.dart';
 import 'package:netra/src/console/netra_theme.dart';
 import 'package:netra/src/extensions/entry_extensions.dart';
@@ -789,6 +791,139 @@ void main() {
         expect(color, text.text.style!.color);
         if (custom == null) {
           expect(color, NetraTheme.light.colorScheme.onPrimary);
+        }
+      }
+    });
+
+    testWidgets('gradients come with the default theme only', (tester) async {
+      Iterable<Gradient> painted() => tester
+          .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+          .map((box) => box.decoration)
+          .whereType<BoxDecoration>()
+          .map((decoration) => decoration.gradient)
+          .whereType<Gradient>();
+
+      for (final custom in [null, ThemeData.light(), ThemeData.dark()]) {
+        final matcher = custom == null ? isNotEmpty : isEmpty;
+        final netra = Netra(
+          theme: custom == null ? null : (_) => custom,
+          password: 'right',
+          ignorePassword: false,
+          disableDebugConsoleLogs: true,
+        );
+        await tester.pumpWidget(const SizedBox());
+        final context = await pumpApp(tester);
+        netra.attach(context: context, visible: true);
+        await tester.pumpAndSettle();
+        expect(painted(), matcher, reason: 'the button');
+
+        await tester.tap(find.bySemanticsLabel('Open console'));
+        await tester.pumpAndSettle();
+        expect(painted(), matcher, reason: 'the password page');
+
+        await tester.enterText(find.byType(TextField), 'right');
+        await tester.tap(find.text('Unlock'));
+        await tester.pumpAndSettle();
+        Iterable<Gradient> bar() => tester
+            .widgetList<DecoratedBox>(find.descendant(
+              of: find.byType(AppBar),
+              matching: find.byType(DecoratedBox),
+            ))
+            .map((box) => (box.decoration as BoxDecoration).gradient)
+            .whereType<Gradient>();
+        expect(bar(), matcher);
+        expect(painted().length, custom == null ? greaterThan(2) : 0);
+        if (custom == null) {
+          expect(
+              tester.getSize(find.descendant(
+                of: find.byType(AppBar),
+                matching: find.byType(NetraGradientBox),
+              )),
+              tester.getSize(find.byType(AppBar)));
+          for (final finder in [
+            find.text('Console'),
+            find.descendant(
+              of: find.byTooltip('More'),
+              matching: find.byType(RichText),
+            ),
+          ]) {
+            expect(tester.renderObject<RenderParagraph>(finder.last).text.style!
+                .color, NetraGradient.samudra.foreground);
+          }
+        }
+
+        netra.log('hello');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('hello'));
+        await tester.pumpAndSettle();
+        expect(bar(), isEmpty, reason: 'only the main list has it');
+        netra.detachOverlay();
+      }
+    });
+
+    testWidgets('empty states fit small screens and large text',
+        (tester) async {
+      final view = tester.view..devicePixelRatio = 1;
+      addTearDown(view.reset);
+      for (final theme in [ThemeData.light(), ThemeData.dark()]) {
+        for (final custom in [false, true]) {
+          for (final size in const [Size(320, 568), Size(700, 330)]) {
+            for (final scale in [1.0, 2.0]) {
+              view.physicalSize = size;
+              await tester.pumpWidget(MaterialApp(
+                key: UniqueKey(),
+                theme: theme,
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(textScaler: TextScaler.linear(scale)),
+                  child: child!,
+                ),
+                home: NetraDashboardScreen(Netra(
+                  theme: custom ? Theme.of : null,
+                  disableDebugConsoleLogs: true,
+                )),
+              ));
+              for (final (filter, title) in [
+                ('All', 'Nothing logged yet'),
+                ('Problems', 'No problems'),
+                ('Network', 'No requests yet'),
+                ('Navigation', 'No page changes yet'),
+              ]) {
+                await tester.ensureVisible(find.text(filter));
+                await tester.tap(find.text(filter));
+                await tester.pumpAndSettle();
+                expect(find.text(title), findsOneWidget);
+                expect(find.byIcon(NetraIcon.success.data),
+                    filter == 'Problems' ? findsOneWidget : findsNothing);
+              }
+              await tester.enterText(find.byType(TextField), 'nothing ' * 9);
+              await tester.pumpAndSettle();
+              expect(find.text('No matches'), findsOneWidget);
+              await tester.ensureVisible(find.text('Clear search'));
+              await tester.tap(find.text('Clear search'));
+              await tester.pumpAndSettle();
+              expect(find.text('No page changes yet'), findsOneWidget);
+              expect(find.byType(NetraEmptyState), findsOneWidget);
+              expect(tester.takeException(), isNull);
+            }
+          }
+        }
+      }
+    });
+
+    test('text can be read on every part of a gradient', () {
+      for (final gradient in NetraGradient.values) {
+        final text = gradient.foreground.computeLuminance();
+        for (final color in gradient.colors) {
+          for (final alpha in [0, NetraGradientBox.maxHighlightAlpha]) {
+            final ground =
+                Color.alphaBlend(gradient.highlight.withAlpha(alpha), color)
+                    .computeLuminance();
+            final contrast = text > ground
+                ? (text + .05) / (ground + .05)
+                : (ground + .05) / (text + .05);
+            expect(contrast, greaterThan(4.5), reason: '$gradient on $color');
+          }
         }
       }
     });

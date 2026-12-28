@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_colors.dart';
+import 'package:netra/src/console/netra_gradients.dart';
 
 /// Corner sizes.
 abstract final class NetraRadius {
@@ -44,6 +45,7 @@ abstract final class NetraTheme {
     ),
     card: const Color(0xFFFFFFFF),
     colors: NetraColors.light,
+    empty: NetraGradient.berasSamudra,
   );
 
   static final dark = _theme(
@@ -74,6 +76,7 @@ abstract final class NetraTheme {
     ),
     card: const Color(0xFF1B3453),
     colors: NetraColors.dark,
+    empty: NetraGradient.samudra,
   );
 
   // `cardTheme` and `dialogTheme` stay unset: their types differ between
@@ -82,6 +85,7 @@ abstract final class NetraTheme {
     ColorScheme scheme, {
     required Color card,
     required NetraColors colors,
+    required NetraGradient empty,
   }) {
     const shape = RoundedRectangleBorder(borderRadius: NetraRadius.control);
     const label = TextStyle(fontSize: 14, fontWeight: FontWeight.w500);
@@ -91,7 +95,7 @@ abstract final class NetraTheme {
       scaffoldBackgroundColor: scheme.surface,
       cardColor: card,
       dividerColor: scheme.outlineVariant,
-      extensions: [colors],
+      extensions: [colors, NetraGradients(empty: empty)],
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surface,
         foregroundColor: scheme.onSurface,

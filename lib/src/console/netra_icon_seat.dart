@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_colors.dart';
+import 'package:netra/src/console/netra_gradients.dart';
 import 'package:netra/src/models/netra_entry.dart';
 import 'package:netra/src/models/netra_level.dart';
 import 'package:netra/src/models/netra_type.dart';
@@ -58,25 +59,39 @@ class NetraIconSeat extends StatelessWidget {
     this.icon, {
     Key? key,
     this.size = 36,
+    this.gradient,
   }) : super(key: key);
 
   final NetraIcon icon;
   final double size;
 
+  /// Instead of the seat's own colour, where the theme has gradients.
+  final NetraGradient? gradient;
+
   @override
   Widget build(BuildContext context) {
     final tone = icon.toneOf(context);
+    final gradient = this.gradient;
+    final onGradient = gradient?.foregroundOf(context);
+    final child = Icon(
+      icon.data,
+      size: (size * 5 / 9).roundToDouble(),
+      color: onGradient ?? tone.icon,
+    );
     return ExcludeSemantics(
       child: SizedBox.square(
         dimension: size,
-        child: DecoratedBox(
-          decoration: BoxDecoration(color: tone.seat, shape: BoxShape.circle),
-          child: Icon(
-            icon.data,
-            size: (size * 5 / 9).roundToDouble(),
-            color: tone.icon,
-          ),
-        ),
+        child: gradient != null && onGradient != null
+            ? NetraGradientBox(
+                gradient,
+                borderRadius: BorderRadius.circular(size / 2),
+                child: child,
+              )
+            : DecoratedBox(
+                decoration:
+                    BoxDecoration(color: tone.seat, shape: BoxShape.circle),
+                child: child,
+              ),
       ),
     );
   }

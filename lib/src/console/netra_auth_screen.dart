@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_dashboard_screen.dart';
+import 'package:netra/src/console/netra_gradients.dart';
 import 'package:netra/src/console/netra_shell.dart';
+import 'package:netra/src/console/netra_theme.dart';
 import 'package:netra/src/netra.dart';
 
 /// Asks for the password when there is one, then shows the console.
@@ -54,11 +56,22 @@ class _NetraAuthScreenState extends State<NetraAuthScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(24),
                 children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      strings.passwordTitle,
-                      style: Theme.of(context).textTheme.headlineSmall,
+                  NetraGradientBox(
+                    NetraGradient.samudraBulir,
+                    borderRadius: NetraRadius.card,
+                    padding: const EdgeInsets.fromLTRB(20, 56, 20, 20),
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        strings.passwordTitle,
+                        style: Theme.of(context)
+                            .textTheme
+                            .headlineSmall!
+                            .copyWith(
+                              color: NetraGradient.samudraBulir
+                                  .foregroundOf(context),
+                            ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 24),

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:netra/src/console/netra_empty_state.dart';
 import 'package:netra/src/console/netra_entry_tile.dart';
 import 'package:netra/src/console/netra_export.dart';
+import 'package:netra/src/console/netra_gradients.dart';
 import 'package:netra/src/console/netra_icon_seat.dart';
 import 'package:netra/src/console/netra_live_values_screen.dart';
 import 'package:netra/src/console/netra_shell.dart';
@@ -55,6 +58,24 @@ class _NetraDashboardScreenState extends State<NetraDashboardScreen> {
         appBar: AppBar(
           leading: const BackButton(),
           title: Text(strings.title),
+          // The buttons lie on the highlight, so it is weak here.
+          flexibleSpace: const NetraGradientBox(
+            NetraGradient.samudra,
+            highlightAlpha: 63,
+            highlightRadius: 2,
+          ),
+          foregroundColor: _onBar(context),
+          titleTextStyle: Theme.of(context)
+              .appBarTheme
+              .titleTextStyle
+              ?.copyWith(color: _onBar(context)),
+          systemOverlayStyle: _onBar(context) == null
+              ? null
+              : const SystemUiOverlayStyle(
+                  statusBarColor: Colors.transparent,
+                  statusBarIconBrightness: Brightness.light,
+                  statusBarBrightness: Brightness.dark,
+                ),
           actions: [
             if (instance.onExport != null)
               IconButton(
@@ -91,6 +112,10 @@ class _NetraDashboardScreenState extends State<NetraDashboardScreen> {
       ),
     );
   }
+
+  /// Null when the theme has no gradients: then the bar keeps its own colours.
+  static Color? _onBar(BuildContext context) =>
+      NetraGradient.samudra.foregroundOf(context);
 
   List<NetraMenuItem> _menu(BuildContext context) {
     final instance = widget.instance;
@@ -362,43 +387,28 @@ class _EntryListState extends State<_EntryList> {
 
   Widget _empty(BuildContext context) {
     final strings = widget.instance.strings;
-    final theme = Theme.of(context);
     final isSearch = _text.isNotEmpty;
     final (title, body) = isSearch
         ? (strings.noMatchTitle, strings.noMatchBody(widget.search.text.trim()))
         : widget.filter.value.empty(strings);
 
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 320),
-          child: Column(
-            children: [
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                body,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium!
-                    .copyWith(color: theme.colorScheme.onSurfaceVariant),
-              ),
-              if (isSearch) ...[
-                const SizedBox(height: 16),
-                TextButton(
-                  onPressed: widget.search.clear,
-                  style: TextButton.styleFrom(minimumSize: netraButtonSize),
-                  child: Text(strings.clearSearch),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
+    return NetraEmptyState(
+      title: title,
+      body: body,
+      seat: !isSearch && widget.filter.value == _Filter.problems
+          ? const NetraIconSeat(
+              NetraIcon.success,
+              size: 56,
+              gradient: NetraGradient.sawah,
+            )
+          : null,
+      action: isSearch
+          ? TextButton(
+              onPressed: widget.search.clear,
+              style: TextButton.styleFrom(minimumSize: netraButtonSize),
+              child: Text(strings.clearSearch),
+            )
+          : null,
     );
   }
 }

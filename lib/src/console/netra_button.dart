@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:netra/src/console/netra_gradients.dart';
 import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/netra.dart';
 
@@ -35,7 +36,9 @@ class _NetraButtonState extends State<NetraButton> {
       (area.width - _size).clamp(1, double.infinity),
       (area.height - _size).clamp(1, double.infinity),
     );
-    final colors = NetraShell.themeOf(context, instance).colorScheme;
+    final theme = NetraShell.themeOf(context, instance);
+    final colors = theme.colorScheme;
+    final hasGradient = theme.extension<NetraGradients>() != null;
 
     return AnimatedPositioned(
       duration: _isDragging || media.disableAnimations
@@ -52,37 +55,53 @@ class _NetraButtonState extends State<NetraButton> {
           offstage: isOpen,
           child: child,
         ),
-        child: GestureDetector(
-          onPanStart: (_) => setState(() => _isDragging = true),
-          onPanUpdate: (details) => setState(() {
-            _position = Offset(
-              (_position.dx + details.delta.dx / space.width).clamp(0, 1),
-              (_position.dy + details.delta.dy / space.height).clamp(0, 1),
-            );
-          }),
-          onPanEnd: (_) => _settle(),
-          onPanCancel: _settle,
-          child: Semantics(
-            button: true,
-            label: instance.strings.openConsole,
-            child: Material(
-              color: colors.inverseSurface,
-              elevation: 4,
-              borderRadius: BorderRadius.circular(16),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => instance.openConsole(context),
-                // Only when used: waiting for a second tap delays the first.
-                onDoubleTap: instance.onRocketDoubleTapped == null
-                    ? null
-                    : () => instance.onRocketDoubleTapped!(context),
-                onLongPress: instance.onRocketLongPressed == null
-                    ? null
-                    : () => instance.onRocketLongPressed!(context),
-                child: Icon(
-                  Icons.terminal_rounded,
-                  size: 26,
-                  color: colors.onInverseSurface,
+        // Keeps the app behind it from being painted again with it.
+        child: RepaintBoundary(
+          child: GestureDetector(
+            onPanStart: (_) => setState(() => _isDragging = true),
+            onPanUpdate: (details) => setState(() {
+              _position = Offset(
+                (_position.dx + details.delta.dx / space.width).clamp(0, 1),
+                (_position.dy + details.delta.dy / space.height).clamp(0, 1),
+              );
+            }),
+            onPanEnd: (_) => _settle(),
+            onPanCancel: _settle,
+            child: Semantics(
+              button: true,
+              label: instance.strings.openConsole,
+              child: Material(
+                color: colors.inverseSurface,
+                elevation: 4,
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.antiAlias,
+                child: Theme(
+                  data: theme,
+                  child: NetraGradientBox(
+                    NetraGradient.samudra,
+                    // Ripples show only on a material above the gradient.
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(
+                        onTap: () => instance.openConsole(context),
+                        // Only when used: waiting for a second tap delays the
+                        // first.
+                        onDoubleTap: instance.onRocketDoubleTapped == null
+                            ? null
+                            : () => instance.onRocketDoubleTapped!(context),
+                        onLongPress: instance.onRocketLongPressed == null
+                            ? null
+                            : () => instance.onRocketLongPressed!(context),
+                        child: Icon(
+                          Icons.terminal_rounded,
+                          size: 26,
+                          color: hasGradient
+                              ? NetraGradient.samudra.foreground
+                              : colors.onInverseSurface,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
