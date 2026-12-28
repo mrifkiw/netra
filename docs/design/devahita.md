@@ -127,6 +127,13 @@ All pairs have at least 5:1 contrast.
   everything is colourful, nothing stands out.
 - Seats are hidden from screen readers, because the words say the same.
 
+## Floating button
+
+- 52 square, corner 16, Samudra gradient, 12 from the edges and the keyboard.
+- **New problems:** a pill at the top end corner, 6 outside the button, in
+  `error` with `onError` text and edge. Text 12, bold, up to `9+`. It grows with
+  the system text size. The button's label says the same in words.
+
 ## Micro-interactions
 
 Something moves only because the user touched it or it just changed.
@@ -136,6 +143,7 @@ Curve: `Cubic(.16, 1, .3, 1)`.
 |---|---|---|
 | A main or tonal button is pressed | Shrinks to 0.985 | 150 ms |
 | The floating button is pressed | Shrinks to 0.94 | 150 ms |
+| The first new problem is counted on the floating button | Number fades in and drops 8 | 200 ms |
 | The floating button is let go after a drag | Slides to the side, as today | 250 ms |
 | A filter is chosen | Chip colour blends | 200 ms |
 | A filter's number changes | New number fades in | 200 ms |

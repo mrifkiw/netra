@@ -1,4 +1,7 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
+import 'package:netra/src/console/netra_button_controller.dart';
 import 'package:netra/src/console/netra_effects.dart';
 import 'package:netra/src/console/netra_gradients.dart';
 import 'package:netra/src/console/netra_motion.dart';
@@ -23,36 +26,62 @@ class NetraButton extends StatefulWidget {
 }
 
 class _NetraButtonState extends State<NetraButton> {
-  /// Where it is, from 0 to 1 of the free space, so it stays on screen when
-  /// the phone turns.
-  Offset _position = const Offset(1, 0.5);
-  bool _isDragging = false;
+  /// Where it is while it is dragged. Kept from 0 to 1 of the free space, so it
+  /// stays on screen when the phone turns.
+  Offset? _drag;
+
+  NetraButtonController get _controller => widget.instance.button;
+
+  /// Below the app's navigator, so the app's callbacks can open a dialog.
+  BuildContext get _appContext =>
+      _controller.currentHost?.appContext ?? context;
 
   @override
-  Widget build(BuildContext context) {
+  void dispose() {
+    // Its overlay may be gone together with the app's old pages.
+    _controller.syncLater();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<Offset>(
+        valueListenable: _controller.position,
+        builder: (context, position, _) =>
+            _positioned(context, _drag ?? position),
+      );
+
+  Widget _positioned(BuildContext context, Offset position) {
     final instance = widget.instance;
     final media = MediaQuery.of(context);
-    final area = (media.padding + const EdgeInsets.all(_margin))
+    // The keyboard replaces the padding below it. The place stays the same
+    // without one, so the button returns when it closes.
+    final area = (media.viewPadding + const EdgeInsets.all(_margin))
         .deflateRect(Offset.zero & media.size);
     final space = Size(
       (area.width - _size).clamp(1, double.infinity),
       (area.height - _size).clamp(1, double.infinity),
+    );
+    final aboveKeyboard =
+        media.size.height - media.viewInsets.bottom - _margin - _size;
+    final top = max(
+      area.top,
+      min(area.top + position.dy * space.height, aboveKeyboard),
     );
     final theme = NetraShell.themeOf(context, instance);
     final colors = theme.colorScheme;
     final hasGradient = theme.extension<NetraGradients>() != null;
 
     return AnimatedPositioned(
-      duration: _isDragging || media.disableAnimations
+      duration: _drag != null || media.disableAnimations
           ? Duration.zero
           : NetraMotion.settle,
       curve: NetraMotion.curve,
-      left: area.left + _position.dx * space.width,
-      top: area.top + _position.dy * space.height,
+      left: area.left + position.dx * space.width,
+      top: top,
       width: _size,
       height: _size,
       child: ValueListenableBuilder<bool>(
-        valueListenable: instance.button.isConsoleOpen,
+        valueListenable: _controller.isConsoleOpen,
         builder: (context, isOpen, child) => Offstage(
           offstage: isOpen,
           child: child,
@@ -60,18 +89,50 @@ class _NetraButtonState extends State<NetraButton> {
         // Keeps the app behind it from being painted again with it.
         child: RepaintBoundary(
           child: GestureDetector(
-            onPanStart: (_) => setState(() => _isDragging = true),
+            // From where it is seen, which may be above the keyboard.
+            onPanStart: (_) => setState(
+              () => _drag = Offset(
+                position.dx,
+                ((top - area.top) / space.height).clamp(0, 1),
+              ),
+            ),
             onPanUpdate: (details) => setState(() {
-              _position = Offset(
-                (_position.dx + details.delta.dx / space.width).clamp(0, 1),
-                (_position.dy + details.delta.dy / space.height).clamp(0, 1),
+              final drag = _drag ?? position;
+              _drag = Offset(
+                (drag.dx + details.delta.dx / space.width).clamp(0, 1),
+                (drag.dy + details.delta.dy / space.height).clamp(0, 1),
               );
             }),
             onPanEnd: (_) => _settle(),
             onPanCancel: _settle,
-            child: Semantics(
-              button: true,
-              label: instance.strings.openConsole,
+            child: ValueListenableBuilder<int>(
+              valueListenable: _controller.newProblems,
+              builder: (context, problems, child) => Semantics(
+                button: true,
+                label: [
+                  instance.strings.openConsole,
+                  if (problems > 0) instance.strings.newProblems(problems),
+                ].join(', '),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  fit: StackFit.expand,
+                  children: [
+                    child!,
+                    if (problems > 0)
+                      PositionedDirectional(
+                        top: -6,
+                        end: -6,
+                        child: IgnorePointer(
+                          child: ExcludeSemantics(
+                            child: NetraAppear(
+                              child: _Badge(problems, theme: theme),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
               child: NetraPress(
                 scale: .94,
                 child: Material(
@@ -98,10 +159,12 @@ class _NetraButtonState extends State<NetraButton> {
                           // first.
                           onDoubleTap: instance.onRocketDoubleTapped == null
                               ? null
-                              : () => instance.onRocketDoubleTapped!(context),
+                              : () =>
+                                  instance.onRocketDoubleTapped!(_appContext),
                           onLongPress: instance.onRocketLongPressed == null
                               ? null
-                              : () => instance.onRocketLongPressed!(context),
+                              : () =>
+                                  instance.onRocketLongPressed!(_appContext),
                           child: Icon(
                             Icons.terminal_rounded,
                             size: 26,
@@ -122,8 +185,53 @@ class _NetraButtonState extends State<NetraButton> {
     );
   }
 
-  void _settle() => setState(() {
-        _isDragging = false;
-        _position = Offset(_position.dx < 0.5 ? 0 : 1, _position.dy);
-      });
+  void _settle() {
+    final drag = _drag;
+    if (drag == null) return;
+    setState(() => _drag = null);
+    _controller.position.value = Offset(drag.dx < 0.5 ? 0 : 1, drag.dy);
+  }
+}
+
+/// How many problems are new.
+class _Badge extends StatelessWidget {
+  const _Badge(this.count, {required this.theme});
+
+  final int count;
+  final ThemeData theme;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = theme.colorScheme;
+    return Container(
+      constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: ShapeDecoration(
+        color: colors.error,
+        // Keeps it apart from the button and the app.
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: colors.onError,
+            width: 1.5,
+            strokeAlign: BorderSide.strokeAlignOutside,
+          ),
+        ),
+      ),
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text(
+          count > 9 ? '9+' : '$count',
+          style: theme.textTheme.labelMedium!.copyWith(
+            color: colors.onError,
+            fontSize: 12,
+            height: 1.2,
+            fontWeight: FontWeight.w700,
+            fontFeatures: netraTabular,
+            decoration: TextDecoration.none,
+          ),
+        ),
+      ),
+    );
+  }
 }

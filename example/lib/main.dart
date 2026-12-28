@@ -71,6 +71,8 @@ void main() {
       'roles': ['tester', 'editor'],
     },
   );
+  WidgetsFlutterBinding.ensureInitialized();
+  netra.captureErrors();
   runApp(const App());
 }
 
@@ -82,6 +84,7 @@ class App extends StatelessWidget {
     return MaterialApp(
       title: 'Netra Example',
       debugShowCheckedModeBanner: false,
+      builder: netra.builder,
       theme: ThemeData(
         useMaterial3: true,
         colorSchemeSeed: Colors.blueGrey.shade900,
@@ -117,11 +120,6 @@ class HomePageState extends State<HomePage> {
       ..interceptors.add(
         NetraDioInterceptor(netra),
       );
-
-    netra.attach(
-      context: context,
-      visible: false,
-    );
   }
 
   @override
@@ -153,7 +151,7 @@ class HomePageState extends State<HomePage> {
                   leading: Icon(Icons.touch_app_rounded),
                   title: Text('NetraMagicalTap'),
                   subtitle: Text(
-                    'Tap 10 times to attach the magical button.',
+                    'Tap 10 times to bring back a hidden button.',
                   ),
                 ),
               ),
@@ -165,7 +163,7 @@ class HomePageState extends State<HomePage> {
                 'Tap to open the console directly.',
               ),
               onTap: () {
-                netra.openConsole(context);
+                netra.openConsole();
               },
             ),
             const Divider(
@@ -300,6 +298,11 @@ class HomePageState extends State<HomePage> {
                   },
                   label: const Text('Exception'),
                   icon: const Icon(Icons.error_outline),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: () => throw StateError('Nobody caught this'),
+                  label: const Text('Uncaught error'),
+                  icon: const Icon(Icons.bug_report_outlined),
                 ),
                 FilledButton.tonalIcon(
                   onPressed: () {

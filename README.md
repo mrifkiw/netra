@@ -5,6 +5,7 @@ In-app debug console and logger for Flutter apps.
 Netra (Sanskrit for "eye") is a fork of [Logarte](https://github.com/kamranbekirovyz/logarte) by Kamran Bekirov.
 
 ## 📦 Features
+- 🪟 **One line to attach**: A layer above your app, with a count of new problems on its button
 - 🚀 **In-app console**: One list of everything that happens, with filters and search near your thumb
 - 🎨 **Easy to read**: A coloured icon for each kind of entry, in light and dark, or with your app's own theme
 - 📐 **Phone and tablet**: List and details side by side where there is room
@@ -88,48 +89,32 @@ The status colours and the icon colour of each kind of entry come from `NetraCol
 
 On a tablet, or in any window that is wide enough, the list and the details stand side by side. With reduced motion turned on in the system, nothing in the console moves.
 
-### Enable the debug console
+### Attach it to your app
 
-#### In debug mode
-
-Ideally, you should attach the floating button to the widget tree, then click it to open the debug console. This is the preferred way because you don't know when you'll need it and sometimes you might need to go back and forth many times. So, it's better to have it on the UI always.
+Add one line to your app:
 
 ```dart
-@override
-void initState() {
-  super.initState();
-  
-  netra.attach(
-    context: context,
-    visible: kDebugMode,
-  );
-}
+MaterialApp(
+  builder: netra.builder,
+  home: const HomePage(),
+)
 ```
 
-This will attach the floating button when in debug mode.
-
-#### Hide the floating button
-
-Choose "Hide floating button" in the console's menu. It then stays hidden, even when `attach` runs again, until you show it from the same menu or with ten taps on a `NetraMagicalTap`.
-
-Netra adds no storage package, so the choice lasts until the app restarts. To keep it longer, save it yourself:
+It is the same for `MaterialApp.router`, `CupertinoApp` and `WidgetsApp`. If you already have a builder, put yours inside:
 
 ```dart
-netra.button.isHidden.value = prefs.getBool('hide_netra') ?? false;
-netra.button.isHidden.addListener(() {
-  prefs.setBool('hide_netra', netra.button.isHidden.value);
-});
+builder: (context, child) => netra.builder(context, MyWrapper(child: child!)),
 ```
 
-To never have the button, use `Netra(floatingButton: false)`.
+The floating button now shows on every page in debug and profile builds. Drag it where you like. It stays above the keyboard, and shows how many warnings, errors and failed requests came since you last opened the console.
 
-#### Without the floating button
+Netra lives in a layer above your app, with a navigator of its own. The console therefore stays open when your app changes its pages, and your navigator observers do not see it.
 
-There are two other ways to open the console. Set a password if anyone outside your team can reach it: Netra hides common secrets, but logs can still contain personal data.
+#### Release builds
 
-##### Hidden gesture trigger
+The button does not show in release builds until you ask for it, with `netra.attach()` or with ten taps on a `NetraMagicalTap`. Set a password if anyone outside your team can reach it: Netra hides common secrets, but logs can still contain personal data. To turn everything off, use `Netra(enabled: false)`.
 
-`NetraMagicalTap` is a widget that attaches the floating button to the UI when tapped 10 times, or opens the console if you turned the button off. Wrap any non-tappable widget, keep it secret, and make sure you've set a password while initializing.
+`NetraMagicalTap` can wrap any widget that has no tap of its own:
 
 ```dart
 NetraMagicalTap(
@@ -138,15 +123,60 @@ NetraMagicalTap(
 )
 ```
 
-##### Manual trigger
+#### Open the console yourself
 
-Open the console from anywhere, for example from a shake gesture or a hidden settings item:
+From anywhere, without a context, for example from a shake gesture or a push message:
 
 ```dart
+netra.openConsole();
+netra.closeConsole();
+```
+
+To have no button at all, use `Netra(floatingButton: false)`. Ten taps on a `NetraMagicalTap` then open the console.
+
+#### Hide the floating button
+
+Choose "Hide floating button" in the console's menu. It then stays hidden until you show it from the same menu or with ten taps on a `NetraMagicalTap`.
+
+Netra adds no storage package, so this choice and the button's place last until the app restarts. To keep them longer, save them yourself:
+
+```dart
+netra.button.isHidden.value = prefs.getBool('hide_netra') ?? false;
+netra.button.isHidden.addListener(() {
+  prefs.setBool('hide_netra', netra.button.isHidden.value);
+});
+```
+
+`netra.button.position` works the same way.
+
+#### Without the builder
+
+`attach` and `openConsole` also work without `builder`, if you give them a context below your app's navigator:
+
+```dart
+netra.attach(context: context, visible: kDebugMode);
 netra.openConsole(context);
 ```
 
-Different from the `.attach(context)` method, this will directly open the console (password page if set, else the console itself).
+The button and console then belong to that navigator. The console closes if your app replaces its pages, and the button goes away with the navigator.
+
+#### Moving from `attach` to `builder`
+
+- Your own tools, and `onChange` of the environments, now run in the console's navigator. To leave the console, call `netra.closeConsole()`.
+- What a router provides to its pages, such as `GoRouter.of(context)`, is not found from a tool. Use the router object itself.
+
+### Record uncaught errors
+
+```dart
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  // First set up your crash reporter, if you have one.
+  netra.captureErrors();
+  runApp(const App());
+}
+```
+
+Netra adds errors that nothing caught to "Problems", then passes them on, so your crash reporter still gets them.
 
 ### Log network requests
 

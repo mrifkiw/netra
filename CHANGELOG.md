@@ -1,3 +1,18 @@
+# Unreleased
+
+**Added**
+
+* `builder: netra.builder` attaches Netra to the whole app in one line. The console is a layer above the app: it stays open when the app changes its pages, and navigator observers do not see it. `attach` still works.
+* `openConsole()` needs no context with `builder`, and `closeConsole()` closes it.
+* The floating button shows how many problems are new, stays above the keyboard and keeps its place. `button.position` lets an app save it.
+* `captureErrors()` records uncaught errors and passes them on.
+
+**Fixed**
+
+* Calling `openConsole` twice opened the console twice.
+* From a page with its own navigator, such as a tab, the console opened inside that page.
+* `isOverlayAttached` stayed true after the button's navigator was gone.
+
 # 0.5.0
 
 **Breaking**
