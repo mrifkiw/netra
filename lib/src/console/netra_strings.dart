@@ -46,6 +46,15 @@ class NetraStrings {
     this.noMatchBody = _noMatchBody,
     this.noEntryChosen = 'Choose an entry to see its details',
     this.noValueChosen = 'Choose a value to read it',
+    this.environment = 'Environment',
+    this.switchTitle = _switchTitle,
+    this.switchBody =
+        'The app then uses another server. What you see in it can be out of '
+            'date until you reload it.',
+    this.switchAction = 'Switch',
+    this.cancel = 'Cancel',
+    this.switched = _switched,
+    this.notSwitched = _notSwitched,
     this.passwordTitle = 'Console locked',
     this.password = 'Password',
     this.showPassword = 'Show password',
@@ -127,6 +136,14 @@ class NetraStrings {
   final String noEntryChosen;
   final String noValueChosen;
 
+  final String environment;
+  final String Function(String name) switchTitle;
+  final String switchBody;
+  final String switchAction;
+  final String cancel;
+  final String Function(String name) switched;
+  final String Function(String name) notSwitched;
+
   final String passwordTitle;
   final String password;
   final String showPassword;
@@ -159,6 +176,10 @@ class NetraStrings {
   final String arguments;
   final String empty;
   final String notCaptured;
+
+  static String _switchTitle(String name) => 'Switch to $name?';
+  static String _switched(String name) => 'Now using $name';
+  static String _notSwitched(String name) => 'Could not switch to $name.';
 
   static String _newEntries(int count) =>
       count == 1 ? '1 new entry' : '$count new entries';

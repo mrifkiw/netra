@@ -1490,6 +1490,110 @@ void main() {
     });
   });
 
+  group('environments', () {
+    late String current;
+    late FutureOr<void> Function(NetraEnvironment) change;
+
+    Future<Netra> open(WidgetTester tester) async {
+      current = 'Staging';
+      final netra = Netra(
+        disableDebugConsoleLogs: true,
+        environments: NetraEnvironments(
+          all: const [
+            NetraEnvironment('Staging', details: 'https://staging.example.com'),
+            NetraEnvironment('Production'),
+          ],
+          current: () => current,
+          onChange: (next) => change(next),
+        ),
+      );
+      final context = await pumpApp(tester, observed: netra);
+      netra
+        ..clear()
+        ..openConsole(context);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tools'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Environment: Staging'));
+      await tester.pumpAndSettle();
+      return netra;
+    }
+
+    Future<void> confirm(WidgetTester tester, String answer) async {
+      await tester.tap(find.text('Production'));
+      await tester.pumpAndSettle();
+      expect(find.text('Switch to Production?'), findsOneWidget);
+      await tester.tap(find.text(answer));
+      await tester.pump();
+    }
+
+    testWidgets('switch after a yes, and wait for the app', (tester) async {
+      final done = Completer<void>();
+      final asked = <String>[];
+      change = (next) async {
+        asked.add(next.name);
+        await done.future;
+        current = next.name;
+      };
+      final netra = await open(tester);
+      expect(find.text('https://staging.example.com'), findsOneWidget);
+
+      await tester.tap(find.text('Staging'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      await confirm(tester, 'Cancel');
+      await tester.pumpAndSettle();
+      expect(asked, isEmpty);
+
+      await confirm(tester, 'Switch');
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await tester.tap(find.text('Production'));
+      await tester.pump();
+      expect(asked, ['Production']);
+
+      done.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Now using Production'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(
+        (netra.logs.value.single as PlainNetraEntry).message,
+        'Environment: Staging → Production',
+      );
+    });
+
+    testWidgets('show why it failed, with secrets hidden', (tester) async {
+      change = (_) => throw StateError('password=$_secret');
+      final netra = await open(tester);
+      await confirm(tester, 'Switch');
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Could not switch to Production.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining(_secret), findsNothing);
+      expect(netra.logs.value.single.isProblem, isTrue);
+      expect('${netra.logs.value.single}', isNot(contains(_secret)));
+      expect(current, 'Staging');
+    });
+
+    testWidgets('the app may close the console while it switches',
+        (tester) async {
+      final done = Completer<void>();
+      change = (next) async {
+        await done.future;
+        current = next.name;
+      };
+      await open(tester);
+      await confirm(tester, 'Switch');
+      await tester.pumpWidget(const SizedBox());
+      done.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(current, 'Production');
+    });
+  });
+
   group('motion', () {
     Widget app(Netra netra, {bool isReduced = false}) => MaterialApp(
           builder: (context, child) => MediaQuery(

@@ -9,6 +9,7 @@ import 'package:netra/src/console/netra_strings.dart';
 import 'package:netra/src/extensions/route_extensions.dart';
 import 'package:netra/src/models/navigation_action.dart';
 import 'package:netra/src/models/netra_entry.dart';
+import 'package:netra/src/models/netra_environment.dart';
 import 'package:netra/src/models/netra_inspector.dart';
 import 'package:netra/src/models/netra_level.dart';
 import 'package:netra/src/models/netra_network_capture.dart';
@@ -57,6 +58,9 @@ class Netra {
       ),
   ];
 
+  /// The environments the console can switch the app to. Null: no switcher.
+  final NetraEnvironments? environments;
+
   /// The console's theme. Null: Netra's own, light or dark like the app. Use
   /// `Theme.of` for the app's theme.
   final ThemeData Function(BuildContext context)? theme;
@@ -89,6 +93,7 @@ class Netra {
     this.disableDebugConsoleLogs = false,
     @Deprecated('Use tools instead') this.customTab,
     List<NetraTool> tools = const [],
+    this.environments,
     this.theme,
     this.strings = const NetraStrings(),
     this.floatingButton = true,

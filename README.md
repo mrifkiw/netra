@@ -14,6 +14,7 @@ Netra (Sanskrit for "eye") is a fork of [Logarte](https://github.com/kamranbekir
 - 📁 **Storage monitor**: Track local storage operations
 - 🌳 **Tree viewer**: Open JSON one level at a time, and copy any part of it
 - 🔎 **Live values**: See the current user, settings or anything else your app registers
+- 🔀 **Environments**: Switch the app between servers from the console
 - 📤 **Copy & export**: Share debug logs with your team
 - 📄 **Curl command**: Copy cURL command for API requests
 
@@ -260,17 +261,39 @@ void dispose() {
 }
 ```
 
+### Switch the environment
+
+List the environments of your app, and the console shows them under Tools. Netra asks before it switches, but your app does the work: save the choice, point your HTTP client to the new server, and sign out if the accounts differ.
+
+```dart
+final Netra netra = Netra(
+  environments: NetraEnvironments(
+    all: const [
+      NetraEnvironment('Staging', details: 'https://staging.example.com'),
+      NetraEnvironment('Production', details: 'https://api.example.com'),
+    ],
+    current: () => config.environment,
+    onChange: (next) async {
+      await prefs.setString('environment', next.name);
+      dio.options.baseUrl = next.details!;
+    },
+  ),
+);
+```
+
+If `onChange` throws, the console shows the error. Read the saved choice when your app starts, as Netra stores nothing. In builds that reach users, leave `environments` out or set a password.
+
 ### Add your own tools
 
-Add screens of your own, for example to change the environment, copy the device's FCM token or clear the local cache. They open from the Tools button in the console.
+Add screens of your own, for example to copy the device's FCM token or clear the local cache. They open from the Tools button in the console.
 
 ```dart
 final Netra netra = Netra(
   tools: [
     NetraTool(
-      label: 'Environment',
+      label: 'Device',
       icon: Icons.settings_outlined,
-      builder: (context) => const EnvironmentTool(),
+      builder: (context) => const DeviceTool(),
     ),
   ],
 );

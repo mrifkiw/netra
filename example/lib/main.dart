@@ -9,11 +9,21 @@ final Netra netra = Netra(
   onShare: Share.share,
   onExport: Share.share,
   password: '1234',
+  environments: NetraEnvironments(
+    all: const [
+      NetraEnvironment('Development', details: 'https://dev.example.com'),
+      NetraEnvironment('Staging', details: 'https://staging.example.com'),
+      NetraEnvironment('Production', details: 'https://api.example.com'),
+    ],
+    current: () => environment,
+    // A real app also saves this and points its HTTP client to the server.
+    onChange: (next) => environment = next.name,
+  ),
   tools: [
     NetraTool(
-      label: 'Environment',
-      icon: Icons.settings_outlined,
-      builder: (_) => const EnvironmentTool(),
+      label: 'Device',
+      icon: Icons.phone_iphone_outlined,
+      builder: (_) => const DeviceTool(),
     ),
   ],
   onRocketDoubleTapped: (context) {
@@ -48,9 +58,7 @@ final Netra netra = Netra(
   },
 );
 
-enum Environment { dev, prod }
-
-const Environment environment = Environment.dev;
+String environment = 'Development';
 
 void main() {
   // Read only when someone opens it in the console.
@@ -317,16 +325,14 @@ class HomePageState extends State<HomePage> {
   }
 }
 
-class EnvironmentTool extends StatefulWidget {
-  const EnvironmentTool({super.key});
+class DeviceTool extends StatefulWidget {
+  const DeviceTool({super.key});
 
   @override
-  State<EnvironmentTool> createState() => _EnvironmentToolState();
+  State<DeviceTool> createState() => _DeviceToolState();
 }
 
-class _EnvironmentToolState extends State<EnvironmentTool> {
-  Environment _environment = environment;
-
+class _DeviceToolState extends State<DeviceTool> {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
@@ -334,26 +340,6 @@ class _EnvironmentToolState extends State<EnvironmentTool> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.settings_outlined),
-            title: const Text('Environment'),
-            trailing: DropdownButton<Environment>(
-              padding: EdgeInsets.zero,
-              value: _environment,
-              onChanged: (value) {
-                setState(() {
-                  _environment = value!;
-                });
-              },
-              items: Environment.values.map((e) {
-                return DropdownMenuItem(
-                  value: e,
-                  child: Text(e.name.toUpperCase()),
-                );
-              }).toList(),
-            ),
-          ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.notifications_outlined),
@@ -378,17 +364,6 @@ class _EnvironmentToolState extends State<EnvironmentTool> {
             trailing: TextButton(
               onPressed: () {},
               child: const Text('Clear All'),
-            ),
-          ),
-
-          const SizedBox(height: 16),
-          TextField(
-            controller: TextEditingController(
-              text: 'https://api.example.com/v3/',
-            ),
-            decoration: const InputDecoration(
-              labelText: 'API URL',
-              filled: true,
             ),
           ),
         ],

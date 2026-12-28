@@ -9,6 +9,7 @@
 * A coloured icon for each kind of entry, in the list, the filters and the details. `NetraColors` holds the colours.
 * Gradients on the main bar, the floating button, the password screen and empty lists.
 * On tablets and other wide windows, the list and the details stand side by side, also for live values.
+* `environments` lets the console switch the app to another server. The app does the switch.
 * Small movements show what changed, such as a new entry or a copied text. They are off with reduced motion.
 
 **Fixed**

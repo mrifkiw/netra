@@ -4,6 +4,7 @@ import 'package:netra/src/console/netra_effects.dart';
 import 'package:netra/src/console/netra_empty_state.dart';
 import 'package:netra/src/console/netra_entry_details_screen.dart';
 import 'package:netra/src/console/netra_entry_tile.dart';
+import 'package:netra/src/console/netra_environments_screen.dart';
 import 'package:netra/src/console/netra_export.dart';
 import 'package:netra/src/console/netra_gradients.dart';
 import 'package:netra/src/console/netra_icon_seat.dart';
@@ -594,7 +595,8 @@ class _Controls extends StatelessWidget {
                   children: [
                     Expanded(child: _searchField(strings)),
                     if (instance.tools.isNotEmpty ||
-                        instance.inspectors.isNotEmpty) ...[
+                        instance.inspectors.isNotEmpty ||
+                        instance.environments != null) ...[
                       const SizedBox(width: 8),
                       NetraMenuButton(
                         icon: Icons.handyman_outlined,
@@ -602,6 +604,23 @@ class _Controls extends StatelessWidget {
                         // Large text needs the room for the search field.
                         label: netraIsLargeText(context) ? null : strings.tools,
                         items: () => [
+                          if (instance.environments != null)
+                            NetraMenuItem(
+                              Icons.dns_rounded,
+                              '${strings.environment}: '
+                              '${instance.environments!.current()}',
+                              () => Navigator.of(context).push<void>(
+                                MaterialPageRoute(
+                                  settings: const RouteSettings(
+                                    name: '/netra_environments',
+                                  ),
+                                  builder: (_) => NetraEnvironmentsScreen(
+                                    instance.environments!,
+                                    instance: instance,
+                                  ),
+                                ),
+                              ),
+                            ),
                           if (instance.inspectors.isNotEmpty)
                             NetraMenuItem(
                               Icons.data_object_rounded,
