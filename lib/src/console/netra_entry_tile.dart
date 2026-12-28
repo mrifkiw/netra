@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_colors.dart';
-import 'package:netra/src/console/netra_entry_details_screen.dart';
 import 'package:netra/src/console/netra_icon_seat.dart';
 import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/extensions/entry_extensions.dart';
@@ -9,16 +8,18 @@ import 'package:netra/src/models/netra_entry.dart';
 import 'package:netra/src/models/netra_level.dart';
 import 'package:netra/src/netra.dart';
 
-/// One row of the console. Tap opens the entry, a long press copies it.
+/// One row of the console. A long press copies the entry.
 class NetraEntryTile extends StatelessWidget {
   const NetraEntryTile(
     this.entry, {
     Key? key,
     required this.instance,
+    required this.onTap,
   }) : super(key: key);
 
   final NetraEntry entry;
   final Netra instance;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -111,12 +112,7 @@ class NetraEntryTile extends StatelessWidget {
 
     return MergeSemantics(
       child: InkWell(
-        onTap: () => Navigator.of(context).push<void>(
-          MaterialPageRoute(
-            builder: (_) => NetraEntryDetailsScreen(entry, instance: instance),
-            settings: const RouteSettings(name: '/netra_entry_details'),
-          ),
-        ),
+        onTap: onTap,
         onLongPress: () => netraCopy(context, instance, '$entry'),
         child: DecoratedBox(
           decoration: BoxDecoration(

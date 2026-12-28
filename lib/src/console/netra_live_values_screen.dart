@@ -1,19 +1,51 @@
 import 'package:flutter/material.dart';
+import 'package:netra/src/console/netra_empty_state.dart';
 import 'package:netra/src/console/netra_icon_seat.dart';
+import 'package:netra/src/console/netra_panes.dart';
 import 'package:netra/src/console/netra_section.dart';
 import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/extensions/object_extensions.dart';
 import 'package:netra/src/models/netra_inspector.dart';
 import 'package:netra/src/netra.dart';
 
-/// The names of the values the app registered. Nothing is read here.
-class NetraLiveValuesScreen extends StatelessWidget {
+/// The names of the values the app registered. A value is read only when it is
+/// chosen.
+class NetraLiveValuesScreen extends StatefulWidget {
   const NetraLiveValuesScreen(this.instance, {Key? key}) : super(key: key);
 
   final Netra instance;
 
   @override
+  State<NetraLiveValuesScreen> createState() => _NetraLiveValuesScreenState();
+}
+
+class _NetraLiveValuesScreenState extends State<NetraLiveValuesScreen> {
+  /// The value in the details pane.
+  final _chosen = ValueNotifier<NetraInspector?>(null);
+
+  @override
+  void dispose() {
+    _chosen.dispose();
+    super.dispose();
+  }
+
+  void _open(BuildContext context, NetraInspector inspector) {
+    if (NetraPanes.areTwo(context)) {
+      _chosen.value = inspector;
+      return;
+    }
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: '/netra_live_value'),
+        builder: (_) =>
+            NetraLiveValueScreen(inspector, instance: widget.instance),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final instance = widget.instance;
     final inspectors = instance.inspectors;
     return NetraShell(
       instance: instance,
@@ -22,24 +54,49 @@ class NetraLiveValuesScreen extends StatelessWidget {
           leading: const BackButton(),
           title: Text(instance.strings.liveValues),
         ),
-        body: ListView.builder(
-          itemCount: inspectors.length,
-          itemBuilder: (context, index) => ListTile(
-            leading: const NetraIconSeat(NetraIcon.live),
-            title: Text(inspectors[index].name),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(
-                settings: const RouteSettings(name: '/netra_live_value'),
-                builder: (_) => NetraLiveValueScreen(
-                  inspectors[index],
-                  instance: instance,
-                ),
+        body: NetraPanes(
+          list: ListView.builder(
+            itemCount: inspectors.length,
+            itemBuilder: (context, index) => ValueListenableBuilder(
+              valueListenable: _chosen,
+              builder: (context, chosen, _) => _row(
+                context,
+                inspectors[index],
+                isChosen: identical(chosen, inspectors[index]),
               ),
             ),
           ),
+          details: ValueListenableBuilder(
+            valueListenable: _chosen,
+            builder: (_, inspector, __) => inspector == null
+                ? NetraEmptyState(title: instance.strings.noValueChosen)
+                : NetraLiveValueScreen(
+                    inspector,
+                    key: ObjectKey(inspector),
+                    instance: instance,
+                    isPane: true,
+                  ),
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _row(
+    BuildContext context,
+    NetraInspector inspector, {
+    required bool isChosen,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    final areTwo = NetraPanes.areTwo(context);
+    return ListTile(
+      leading: const NetraIconSeat(NetraIcon.live),
+      title: Text(inspector.name),
+      trailing: areTwo ? null : const Icon(Icons.chevron_right_rounded),
+      selected: areTwo && isChosen,
+      selectedColor: colors.onSecondaryContainer,
+      selectedTileColor: colors.secondaryContainer,
+      onTap: () => _open(context, inspector),
     );
   }
 }
@@ -50,10 +107,14 @@ class NetraLiveValueScreen extends StatefulWidget {
     this.inspector, {
     Key? key,
     required this.instance,
+    this.isPane = false,
   }) : super(key: key);
 
   final NetraInspector inspector;
   final Netra instance;
+
+  /// Whether it stands beside the names instead of being a page.
+  final bool isPane;
 
   @override
   State<NetraLiveValueScreen> createState() => _NetraLiveValueScreenState();
@@ -115,62 +176,55 @@ class _NetraLiveValueScreenState extends State<NetraLiveValueScreen> {
     final strings = instance.strings;
     final section = _section;
 
-    return NetraShell(
+    return NetraDetailsFrame(
       instance: instance,
-      builder: (context) => Scaffold(
-        appBar: AppBar(
-          leading: const BackButton(),
-          title: Text(widget.inspector.name),
-          actions: [
-            IconButton(
-              tooltip: strings.refresh,
-              onPressed: _read,
-              icon: const Icon(Icons.refresh_rounded),
-            ),
-          ],
+      isPane: widget.isPane,
+      title: NetraSeatTitle(NetraIcon.live, widget.inspector.name),
+      actions: (_) => [
+        IconButton(
+          tooltip: strings.refresh,
+          onPressed: _read,
+          icon: const Icon(Icons.refresh_rounded),
         ),
-        body: section == null
-            ? const Center(child: CircularProgressIndicator())
-            : SafeArea(
-                top: false,
-                bottom: false,
-                child: SelectionArea(
-                  child: CustomScrollView(
-                    slivers: [
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                          child: Text(
-                            strings.readAt(_readAt.asTime),
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium!
-                                .copyWith(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant,
-                                  fontFeatures: netraTabular,
-                                ),
-                          ),
+      ],
+      body: (context) => section == null
+          ? const Center(child: CircularProgressIndicator())
+          : SafeArea(
+              top: false,
+              bottom: false,
+              child: SelectionArea(
+                child: CustomScrollView(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                        child: Text(
+                          strings.readAt(_readAt.asTime),
+                          style:
+                              Theme.of(context).textTheme.bodyMedium!.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                    fontFeatures: netraTabular,
+                                  ),
                         ),
                       ),
-                      ...section.slivers(
-                        context,
-                        instance,
-                        showsText: _showsText,
-                        onSwitch: () =>
-                            setState(() => _showsText = !_showsText),
+                    ),
+                    ...section.slivers(
+                      context,
+                      instance,
+                      showsText: _showsText,
+                      onSwitch: () => setState(() => _showsText = !_showsText),
+                    ),
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: 32 + MediaQuery.paddingOf(context).bottom,
                       ),
-                      SliverToBoxAdapter(
-                        child: SizedBox(
-                          height: 32 + MediaQuery.paddingOf(context).bottom,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-      ),
+            ),
     );
   }
 }

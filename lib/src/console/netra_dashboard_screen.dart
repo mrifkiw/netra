@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:netra/src/console/netra_empty_state.dart';
+import 'package:netra/src/console/netra_entry_details_screen.dart';
 import 'package:netra/src/console/netra_entry_tile.dart';
 import 'package:netra/src/console/netra_export.dart';
 import 'package:netra/src/console/netra_gradients.dart';
 import 'package:netra/src/console/netra_icon_seat.dart';
 import 'package:netra/src/console/netra_live_values_screen.dart';
+import 'package:netra/src/console/netra_panes.dart';
 import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/console/netra_strings.dart';
 import 'package:netra/src/console/netra_theme.dart';
@@ -33,6 +35,9 @@ class _NetraDashboardScreenState extends State<NetraDashboardScreen> {
   final _search = TextEditingController();
   final _filter = ValueNotifier(_Filter.all);
 
+  /// The entry in the details pane.
+  final _chosen = ValueNotifier<NetraEntry?>(null);
+
   @override
   void initState() {
     super.initState();
@@ -43,6 +48,7 @@ class _NetraDashboardScreenState extends State<NetraDashboardScreen> {
   void dispose() {
     _search.dispose();
     _filter.dispose();
+    _chosen.dispose();
     widget.instance.button.setConsoleOpen(false);
     super.dispose();
   }
@@ -89,24 +95,39 @@ class _NetraDashboardScreenState extends State<NetraDashboardScreen> {
             ),
           ],
         ),
-        body: LayoutBuilder(
-          builder: (context, constraints) => Column(
-            children: [
-              Expanded(
-                child: _EntryList(
+        body: NetraPanes(
+          list: LayoutBuilder(
+            builder: (context, constraints) => Column(
+              children: [
+                Expanded(
+                  child: _EntryList(
+                    instance: instance,
+                    search: _search,
+                    filter: _filter,
+                    chosen: _chosen,
+                    onOpen: _open,
+                  ),
+                ),
+                _Controls(
                   instance: instance,
                   search: _search,
                   filter: _filter,
+                  // Beside a keyboard in landscape there is only room to type.
+                  showsFilters: constraints.maxHeight > 240,
                 ),
-              ),
-              _Controls(
-                instance: instance,
-                search: _search,
-                filter: _filter,
-                // Beside a keyboard in landscape there is only room to type.
-                showsFilters: constraints.maxHeight > 240,
-              ),
-            ],
+              ],
+            ),
+          ),
+          details: ValueListenableBuilder(
+            valueListenable: _chosen,
+            builder: (_, entry, __) => entry == null
+                ? NetraEmptyState(title: strings.noEntryChosen)
+                : NetraEntryDetailsScreen(
+                    entry,
+                    key: ObjectKey(entry),
+                    instance: instance,
+                    isPane: true,
+                  ),
           ),
         ),
       ),
@@ -116,6 +137,21 @@ class _NetraDashboardScreenState extends State<NetraDashboardScreen> {
   /// Null when the theme has no gradients: then the bar keeps its own colours.
   static Color? _onBar(BuildContext context) =>
       NetraGradient.samudra.foregroundOf(context);
+
+  /// Rows are kept, so this looks at the layout only when one is tapped.
+  void _open(BuildContext context, NetraEntry entry) {
+    if (NetraPanes.areTwo(context)) {
+      _chosen.value = entry;
+      return;
+    }
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) =>
+            NetraEntryDetailsScreen(entry, instance: widget.instance),
+        settings: const RouteSettings(name: '/netra_entry_details'),
+      ),
+    );
+  }
 
   List<NetraMenuItem> _menu(BuildContext context) {
     final instance = widget.instance;
@@ -163,6 +199,7 @@ class _NetraDashboardScreenState extends State<NetraDashboardScreen> {
   }
 
   void _clear(BuildContext context) {
+    _chosen.value = null;
     final instance = widget.instance;
     final removed = instance.logs.value;
     if (removed.isEmpty) return;
@@ -235,11 +272,15 @@ class _EntryList extends StatefulWidget {
     required this.instance,
     required this.search,
     required this.filter,
+    required this.chosen,
+    required this.onOpen,
   }) : super(key: key);
 
   final Netra instance;
   final TextEditingController search;
   final ValueNotifier<_Filter> filter;
+  final ValueNotifier<NetraEntry?> chosen;
+  final void Function(BuildContext context, NetraEntry entry) onOpen;
 
   @override
   State<_EntryList> createState() => _EntryListState();
@@ -356,10 +397,12 @@ class _EntryListState extends State<_EntryList> {
               final entry = _shown[index];
               // The same widget again lets Flutter skip a row that has not
               // changed.
-              return _rows[entry] ??= NetraEntryTile(
+              return _rows[entry] ??= _EntryRow(
                 entry,
                 key: ObjectKey(entry),
                 instance: widget.instance,
+                chosen: widget.chosen,
+                onOpen: widget.onOpen,
               );
             },
           ),
@@ -409,6 +452,68 @@ class _EntryListState extends State<_EntryList> {
               child: Text(strings.clearSearch),
             )
           : null,
+    );
+  }
+}
+
+/// Follows the choice itself, so choosing redraws only the rows it changes.
+class _EntryRow extends StatefulWidget {
+  const _EntryRow(
+    this.entry, {
+    Key? key,
+    required this.instance,
+    required this.chosen,
+    required this.onOpen,
+  }) : super(key: key);
+
+  final NetraEntry entry;
+  final Netra instance;
+  final ValueNotifier<NetraEntry?> chosen;
+  final void Function(BuildContext context, NetraEntry entry) onOpen;
+
+  @override
+  State<_EntryRow> createState() => _EntryRowState();
+}
+
+class _EntryRowState extends State<_EntryRow> {
+  late bool _isChosen = identical(widget.chosen.value, widget.entry);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.chosen.addListener(_update);
+  }
+
+  @override
+  void dispose() {
+    widget.chosen.removeListener(_update);
+    super.dispose();
+  }
+
+  void _update() {
+    final isChosen = identical(widget.chosen.value, widget.entry);
+    if (isChosen != _isChosen) setState(() => _isChosen = isChosen);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tile = NetraEntryTile(
+      widget.entry,
+      instance: widget.instance,
+      onTap: () => widget.onOpen(context, widget.entry),
+    );
+    if (!NetraPanes.areTwo(context)) return tile;
+    return MergeSemantics(
+      child: Semantics(
+        selected: _isChosen,
+        child: ColoredBox(
+          color: _isChosen
+              ? Theme.of(context).colorScheme.secondaryContainer
+              : Colors.transparent,
+          // Keeps the touch and focus colours above the background.
+          child: Material(type: MaterialType.transparency, child: tile),
+        ),
+      ),
     );
   }
 }
@@ -496,6 +601,7 @@ class _Controls extends StatelessWidget {
                               tool.icon,
                               tool.label,
                               () => _openTool(context, tool),
+                              toneOf: NetraIcon.logs.toneOf,
                             ),
                         ],
                       ),

@@ -7,13 +7,13 @@ class NetraEmptyState extends StatelessWidget {
   const NetraEmptyState({
     Key? key,
     required this.title,
-    required this.body,
+    this.body,
     this.seat,
     this.action,
   }) : super(key: key);
 
   final String title;
-  final String body;
+  final String? body;
 
   /// Above the title, such as a `NetraIconSeat`.
   final Widget? seat;
@@ -34,14 +34,16 @@ class NetraEmptyState extends StatelessWidget {
           style: theme.textTheme.titleMedium!
               .copyWith(color: gradient?.foreground),
         ),
-        const SizedBox(height: 8),
-        Text(
-          body,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyMedium!.copyWith(
-            color: gradient?.foreground ?? theme.colorScheme.onSurfaceVariant,
+        if (body != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            body!,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium!.copyWith(
+              color: gradient?.foreground ?? theme.colorScheme.onSurfaceVariant,
+            ),
           ),
-        ),
+        ],
       ],
     );
 

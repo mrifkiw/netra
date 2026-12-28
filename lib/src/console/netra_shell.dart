@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:netra/src/console/netra_colors.dart';
 import 'package:netra/src/console/netra_motion.dart';
 import 'package:netra/src/console/netra_theme.dart';
 import 'package:netra/src/netra.dart';
@@ -77,16 +78,29 @@ void netraMessage(
   String text, {
   SnackBarAction? action,
 }) {
+  final hasRoom = MediaQuery.sizeOf(context).width >= 512;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
         content: Text(text),
         action: action,
+        // A width works only when floating, which a custom theme may not be.
+        width: hasRoom ? 480 : null,
+        behavior: hasRoom ? SnackBarBehavior.floating : null,
         duration: Duration(seconds: action == null ? 2 : 6),
       ),
     );
 }
+
+/// Keeps facts and messages from becoming too wide to read.
+Widget netraReadable(Widget child) => Align(
+      alignment: AlignmentDirectional.topStart,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: child,
+      ),
+    );
 
 /// For numbers that change or line up.
 const netraTabular = [FontFeature.tabularFigures()];
@@ -109,11 +123,14 @@ bool netraIsLargeText(BuildContext context) =>
 const netraButtonSize = Size(48, 48);
 
 class NetraMenuItem {
-  const NetraMenuItem(this.icon, this.label, this.onTap);
+  const NetraMenuItem(this.icon, this.label, this.onTap, {this.toneOf});
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+
+  /// The icon's colours. Null: the colour of the text.
+  final NetraTone Function(BuildContext context)? toneOf;
 }
 
 /// Opens a menu at the button. Its route has a name that is not logged, which
@@ -170,7 +187,11 @@ class NetraMenuButton extends StatelessWidget {
             value: item,
             child: Row(
               children: [
-                Icon(item.icon, size: 20),
+                Icon(
+                  item.icon,
+                  size: 20,
+                  color: item.toneOf?.call(context).icon,
+                ),
                 const SizedBox(width: 12),
                 Flexible(child: Text(item.label)),
               ],
