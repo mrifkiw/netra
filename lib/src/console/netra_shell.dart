@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:netra/src/console/netra_motion.dart';
+import 'package:netra/src/console/netra_theme.dart';
 import 'package:netra/src/netra.dart';
 
-/// What every console screen stands on: the app's theme or the one passed to
-/// Netra, and its own snack bars. It also works in an app without Material.
+/// What every console screen stands on: Netra's own theme or the one passed
+/// to it, and its own snack bars. It also works in an app without Material.
 class NetraShell extends StatelessWidget {
   const NetraShell({
     Key? key,
@@ -17,12 +19,30 @@ class NetraShell extends StatelessWidget {
   static ThemeData themeOf(BuildContext context, Netra instance) {
     final custom = instance.theme?.call(context);
     if (custom != null) return custom;
-    if (context.findAncestorWidgetOfExactType<Theme>() != null) {
-      return Theme.of(context);
-    }
-    return ThemeData(
-      colorSchemeSeed: Colors.blueGrey,
-      brightness: MediaQuery.platformBrightnessOf(context),
+    return NetraTheme.of(
+      _appThemeOf(context)?.brightness ??
+          MediaQuery.platformBrightnessOf(context),
+    );
+  }
+
+  /// Null in an app without Material.
+  static ThemeData? _appThemeOf(BuildContext context) =>
+      context.findAncestorWidgetOfExactType<Theme>() == null
+          ? null
+          : Theme.of(context);
+
+  /// Gives an app's own screen in the console the app's theme, which may hold
+  /// extensions that it needs. [context] is one outside the console.
+  static Widget appContent(
+    BuildContext context,
+    Netra instance,
+    Widget child,
+  ) {
+    final theme = instance.theme == null ? _appThemeOf(context) : null;
+    if (theme == null) return child;
+    return Theme(
+      data: theme,
+      child: Material(color: theme.scaffoldBackgroundColor, child: child),
     );
   }
 
@@ -47,7 +67,7 @@ class NetraShell extends StatelessWidget {
 
 /// Copies [text] and says so.
 void netraCopy(BuildContext context, Netra instance, String text) {
-  HapticFeedback.lightImpact();
+  NetraMotion.confirm(context);
   Clipboard.setData(ClipboardData(text: text));
   netraMessage(context, instance.strings.copied);
 }

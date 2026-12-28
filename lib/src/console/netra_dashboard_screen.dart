@@ -4,6 +4,7 @@ import 'package:netra/src/console/netra_export.dart';
 import 'package:netra/src/console/netra_live_values_screen.dart';
 import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/console/netra_strings.dart';
+import 'package:netra/src/console/netra_theme.dart';
 import 'package:netra/src/models/netra_entry.dart';
 import 'package:netra/src/models/netra_tool.dart';
 import 'package:netra/src/models/netra_type.dart';
@@ -501,7 +502,7 @@ class _Controls extends StatelessWidget {
           decoration: InputDecoration(
             isDense: true,
             hintText: strings.search,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            border: const OutlineInputBorder(borderRadius: NetraRadius.control),
             prefixIcon: const Icon(Icons.search_rounded),
             suffixIcon: value.text.isEmpty
                 ? null
@@ -518,14 +519,18 @@ class _Controls extends StatelessWidget {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
         settings: const RouteSettings(name: '/netra_tool'),
-        builder: (_) => NetraShell(
+        builder: (appContext) => NetraShell(
           instance: instance,
           builder: (context) => Scaffold(
             appBar: AppBar(
               leading: const BackButton(),
               title: Text(tool.label),
             ),
-            body: Builder(builder: tool.builder),
+            body: NetraShell.appContent(
+              appContext,
+              instance,
+              Builder(builder: tool.builder),
+            ),
           ),
         ),
       ),

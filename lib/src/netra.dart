@@ -57,7 +57,8 @@ class Netra {
       ),
   ];
 
-  /// The console's theme. Null: the app's own theme.
+  /// The console's theme. Null: Netra's own, light or dark like the app. Use
+  /// `Theme.of` for the app's theme.
   final ThemeData Function(BuildContext context)? theme;
 
   /// The console's texts.

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:netra/netra.dart';
+import 'package:netra/src/console/netra_theme.dart';
 import 'package:netra/src/extensions/entry_extensions.dart';
 
 const _secret = 'S3CRET';
@@ -43,6 +44,18 @@ class _Counted {
     reads++;
     return 'counted';
   }
+}
+
+class _AppColors extends ThemeExtension<_AppColors> {
+  const _AppColors(this.name);
+
+  final String name;
+
+  @override
+  _AppColors copyWith() => this;
+
+  @override
+  _AppColors lerp(_AppColors? other, double t) => this;
 }
 
 void main() {
@@ -104,8 +117,8 @@ void main() {
   /// The last copied text.
   String? Function() watchClipboard(WidgetTester tester) {
     String? copied;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform, (call) async {
+    tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
       if (call.method == 'Clipboard.setData') {
         copied = (call.arguments as Map)['text'] as String;
       }
@@ -447,6 +460,7 @@ void main() {
           for (final scale in [1.0, 2.0]) {
             view.physicalSize = size;
             final netra = Netra(
+              theme: theme == wide ? Theme.of : null,
               disableDebugConsoleLogs: true,
               networkCapture: NetraNetworkCapture.full,
               onExport: (_) {},
@@ -516,6 +530,92 @@ void main() {
       expect(find.text('Semua'), findsOneWidget);
       final context = tester.element(find.text('Konsol'));
       expect(Theme.of(context).scaffoldBackgroundColor, Colors.pink);
+    });
+
+    testWidgets('has its own look, or the theme of the app', (tester) async {
+      Future<ThemeData> open(ThemeData app, Netra netra) async {
+        await tester.pumpWidget(MaterialApp(
+          key: UniqueKey(),
+          theme: app,
+          home: NetraDashboardScreen(netra),
+        ));
+        return Theme.of(tester.element(find.text('All')));
+      }
+
+      expect((await open(ThemeData.light(), build())).colorScheme,
+          NetraTheme.light.colorScheme);
+      expect((await open(ThemeData.dark(), build())).colorScheme,
+          NetraTheme.dark.colorScheme);
+      final app = ThemeData(primaryColor: Colors.pink);
+      final shown = await open(
+        app,
+        Netra(theme: Theme.of, disableDebugConsoleLogs: true),
+      );
+      expect(shown.primaryColor, Colors.pink);
+    });
+
+    testWidgets("a tool keeps the app's theme", (tester) async {
+      final netra = Netra(
+        disableDebugConsoleLogs: true,
+        tools: [
+          NetraTool(
+            label: 'Server',
+            icon: Icons.dns_outlined,
+            builder: (context) =>
+                Text(Theme.of(context).extension<_AppColors>()!.name),
+          ),
+        ],
+      );
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(extensions: const [_AppColors('mine')]),
+        home: NetraDashboardScreen(netra),
+      ));
+      await tester.tap(find.text('Tools'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Server'));
+      await tester.pumpAndSettle();
+      expect(find.text('mine'), findsOneWidget);
+    });
+
+    test('every colour pair can be read', () {
+      double contrast(Color a, Color b) {
+        final (x, y) = (a.computeLuminance(), b.computeLuminance());
+        return x > y ? (x + .05) / (y + .05) : (y + .05) / (x + .05);
+      }
+
+      for (final theme in [NetraTheme.light, NetraTheme.dark]) {
+        final scheme = theme.colorScheme;
+        final colors = theme.extension<NetraColors>()!;
+        final pairs = [
+          (scheme.onPrimary, scheme.primary),
+          (scheme.onSecondaryContainer, scheme.secondaryContainer),
+          (scheme.onTertiary, scheme.tertiary),
+          (scheme.error, colors.errorSeat),
+          (colors.success, colors.successSeat),
+          (colors.warning, colors.warningSeat),
+          for (final tone in [
+            colors.network,
+            colors.logs,
+            colors.storage,
+            colors.navigation,
+            colors.live,
+          ])
+            (tone.icon, tone.seat),
+          for (final ground in [scheme.surface, theme.cardColor])
+            for (final text in [
+              scheme.primary,
+              scheme.onSurface,
+              scheme.onSurfaceVariant,
+              scheme.error,
+              colors.success,
+              colors.warning,
+            ])
+              (text, ground),
+        ];
+        for (final (a, b) in pairs) {
+          expect(contrast(a, b), greaterThan(4.5), reason: '$a on $b');
+        }
+      }
     });
 
     testWidgets('its menus are not logged as pages', (tester) async {
@@ -693,7 +793,12 @@ void main() {
       final context = await pumpApp(tester, observed: netra);
       netra
         ..clear()
-        ..inspect('count', () async => {'reads': ++reads, 'more': {'a': 1}});
+        ..inspect(
+            'count',
+            () async => {
+                  'reads': ++reads,
+                  'more': {'a': 1}
+                });
       netra.openConsole(context);
       await tester.pumpAndSettle();
       expect(reads, 0);
