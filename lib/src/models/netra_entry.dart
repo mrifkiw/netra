@@ -1,16 +1,16 @@
 import 'package:flutter/widgets.dart';
-import 'package:logarte/src/extensions/entry_extensions.dart';
-import 'package:logarte/src/extensions/object_extensions.dart';
-import 'package:logarte/src/extensions/route_extensions.dart';
-import 'package:logarte/src/extensions/string_extensions.dart';
-import 'package:logarte/src/models/logarte_type.dart';
-import 'package:logarte/src/models/navigation_action.dart';
+import 'package:netra/src/extensions/entry_extensions.dart';
+import 'package:netra/src/extensions/object_extensions.dart';
+import 'package:netra/src/extensions/route_extensions.dart';
+import 'package:netra/src/extensions/string_extensions.dart';
+import 'package:netra/src/models/netra_type.dart';
+import 'package:netra/src/models/navigation_action.dart';
 
-abstract class LogarteEntry {
-  final LogarteType type;
+abstract class NetraEntry {
+  final NetraType type;
   final DateTime _date;
 
-  LogarteEntry(this.type) : _date = DateTime.now();
+  NetraEntry(this.type) : _date = DateTime.now();
 
   DateTime get date => _date;
   String get timeFormatted =>
@@ -19,14 +19,14 @@ abstract class LogarteEntry {
   List<String> get contents;
 }
 
-class PlainLogarteEntry extends LogarteEntry {
+class PlainNetraEntry extends NetraEntry {
   final String message;
   final String? source;
 
-  PlainLogarteEntry(
+  PlainNetraEntry(
     this.message, {
     this.source,
-  }) : super(LogarteType.plain);
+  }) : super(NetraType.plain);
 
   @override
   List<String> get contents => [
@@ -40,16 +40,16 @@ class PlainLogarteEntry extends LogarteEntry {
   }
 }
 
-class NavigatorLogarteEntry extends LogarteEntry {
+class NavigatorNetraEntry extends NetraEntry {
   final Route<dynamic>? route;
   final Route<dynamic>? previousRoute;
   final NavigationAction action;
 
-  NavigatorLogarteEntry({
+  NavigatorNetraEntry({
     required this.route,
     required this.previousRoute,
     required this.action,
-  }) : super(LogarteType.navigation);
+  }) : super(NetraType.navigation);
 
   @override
   List<String> get contents => [
@@ -85,16 +85,16 @@ class NavigatorLogarteEntry extends LogarteEntry {
   }
 }
 
-class DatabaseLogarteEntry extends LogarteEntry {
+class DatabaseNetraEntry extends NetraEntry {
   final String target;
   final Object? value;
   final String source;
 
-  DatabaseLogarteEntry({
+  DatabaseNetraEntry({
     required this.target,
     required this.value,
     required this.source,
-  }) : super(LogarteType.database);
+  }) : super(NetraType.database);
 
   @override
   List<String> get contents => [
@@ -109,14 +109,14 @@ class DatabaseLogarteEntry extends LogarteEntry {
   }
 }
 
-class NetworkLogarteEntry extends LogarteEntry {
-  final NetworkRequestLogarteEntry request;
-  final NetworkResponseLogarteEntry response;
+class NetworkNetraEntry extends NetraEntry {
+  final NetworkRequestNetraEntry request;
+  final NetworkResponseNetraEntry response;
 
-  NetworkLogarteEntry({
+  NetworkNetraEntry({
     required this.request,
     required this.response,
-  }) : super(LogarteType.network);
+  }) : super(NetraType.network);
 
   @override
   List<String> get contents => [
@@ -154,14 +154,14 @@ RESPONSE: ${response.body.prettyJson}''';
   }
 }
 
-class NetworkRequestLogarteEntry {
+class NetworkRequestNetraEntry {
   final String url;
   final String method;
   final Map<String, dynamic>? headers;
   final Object? body;
   final DateTime? sentAt;
 
-  const NetworkRequestLogarteEntry({
+  const NetworkRequestNetraEntry({
     required this.url,
     required this.method,
     required this.headers,
@@ -170,13 +170,13 @@ class NetworkRequestLogarteEntry {
   });
 }
 
-class NetworkResponseLogarteEntry {
+class NetworkResponseNetraEntry {
   final int? statusCode;
   final Map<String, String>? headers;
   final Object? body;
   final DateTime? receivedAt;
 
-  NetworkResponseLogarteEntry({
+  NetworkResponseNetraEntry({
     required this.statusCode,
     required this.headers,
     required this.body,

@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
-import 'package:logarte/logarte.dart';
-import 'package:logarte/src/console/logarte_entry_item.dart';
-import 'package:logarte/src/console/logarte_theme_wrapper.dart';
+import 'package:netra/netra.dart';
+import 'package:netra/src/console/netra_entry_item.dart';
+import 'package:netra/src/console/netra_theme_wrapper.dart';
 
-class LogarteDashboardScreen extends StatefulWidget {
-  final Logarte instance;
+class NetraDashboardScreen extends StatefulWidget {
+  final Netra instance;
 
-  const LogarteDashboardScreen(
+  const NetraDashboardScreen(
     this.instance, {
     Key? key,
   }) : super(key: key);
 
   @override
-  State<LogarteDashboardScreen> createState() => _LogarteDashboardScreenState();
+  State<NetraDashboardScreen> createState() => _NetraDashboardScreenState();
 }
 
-class _LogarteDashboardScreenState extends State<LogarteDashboardScreen> {
+class _NetraDashboardScreenState extends State<NetraDashboardScreen> {
   late final TextEditingController _controller;
 
   @override
@@ -45,7 +45,7 @@ class _LogarteDashboardScreenState extends State<LogarteDashboardScreen> {
     widget.instance.onExport?.call(export);
   }
 
-  String _generateExportData(List<LogarteEntry> logs) {
+  String _generateExportData(List<NetraEntry> logs) {
     final buffer = StringBuffer();
 
     // Compact header
@@ -53,11 +53,11 @@ class _LogarteDashboardScreenState extends State<LogarteDashboardScreen> {
     final sessionStart = logs.isNotEmpty ? logs.last.date : now;
     final sessionEnd = logs.isNotEmpty ? logs.first.date : now;
 
-    buffer.writeln('📋 LOGARTE EXPORT');
+    buffer.writeln('📋 NETRA EXPORT');
     buffer.writeln(
         '🕐 ${now.day}/${now.month} session: ${sessionStart.hour}:${sessionStart.minute.toString().padLeft(2, '0')}-${sessionEnd.hour}:${sessionEnd.minute.toString().padLeft(2, '0')}');
     buffer.writeln(
-        '📊 ${logs.length} entries (${logs.whereType<PlainLogarteEntry>().length}📝 ${logs.whereType<NetworkLogarteEntry>().length}🌐 ${logs.whereType<DatabaseLogarteEntry>().length}💾 ${logs.whereType<NavigatorLogarteEntry>().length}🧭)');
+        '📊 ${logs.length} entries (${logs.whereType<PlainNetraEntry>().length}📝 ${logs.whereType<NetworkNetraEntry>().length}🌐 ${logs.whereType<DatabaseNetraEntry>().length}💾 ${logs.whereType<NavigatorNetraEntry>().length}🧭)');
     buffer.writeln('\n');
 
     // Export logs in chronological order (reverse order since logs are stored newest first)
@@ -86,14 +86,14 @@ class _LogarteDashboardScreenState extends State<LogarteDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return LogarteThemeWrapper(
+    return NetraThemeWrapper(
       child: DefaultTabController(
         length: widget.instance.customTab != null ? 6 : 5,
         child: Scaffold(
           body: NestedScrollView(
             headerSliverBuilder: (context, innerBoxIsScrolled) {
               return [
-                ValueListenableBuilder<List<LogarteEntry>>(
+                ValueListenableBuilder<List<NetraEntry>>(
                   valueListenable: widget.instance.logs,
                   builder: (context, logsValue, _) {
                     return SliverAppBar(
@@ -156,22 +156,22 @@ class _LogarteDashboardScreenState extends State<LogarteDashboardScreen> {
                           Tab(
                             icon: const Icon(Icons.bug_report_rounded),
                             text:
-                                'Logging (${logsValue.whereType<PlainLogarteEntry>().length})',
+                                'Logging (${logsValue.whereType<PlainNetraEntry>().length})',
                           ),
                           Tab(
                             icon: const Icon(Icons.public),
                             text:
-                                'Network (${logsValue.whereType<NetworkLogarteEntry>().length})',
+                                'Network (${logsValue.whereType<NetworkNetraEntry>().length})',
                           ),
                           Tab(
                             icon: const Icon(Icons.save_as_rounded),
                             text:
-                                'Database (${logsValue.whereType<DatabaseLogarteEntry>().length})',
+                                'Database (${logsValue.whereType<DatabaseNetraEntry>().length})',
                           ),
                           Tab(
                             icon: const Icon(Icons.navigation_rounded),
                             text:
-                                'Navigation (${logsValue.whereType<NavigatorLogarteEntry>().length})',
+                                'Navigation (${logsValue.whereType<NavigatorNetraEntry>().length})',
                           ),
                           if (widget.instance.customTab != null)
                             const Tab(
@@ -191,23 +191,23 @@ class _LogarteDashboardScreenState extends State<LogarteDashboardScreen> {
               builder: (context, values, child) {
                 return TabBarView(
                   children: [
-                    _List<LogarteEntry>(
+                    _List<NetraEntry>(
                       instance: widget.instance,
                       controller: _controller,
                     ),
-                    _List<PlainLogarteEntry>(
+                    _List<PlainNetraEntry>(
                       instance: widget.instance,
                       controller: _controller,
                     ),
-                    _List<NetworkLogarteEntry>(
+                    _List<NetworkNetraEntry>(
                       instance: widget.instance,
                       controller: _controller,
                     ),
-                    _List<DatabaseLogarteEntry>(
+                    _List<DatabaseNetraEntry>(
                       instance: widget.instance,
                       controller: _controller,
                     ),
-                    _List<NavigatorLogarteEntry>(
+                    _List<NavigatorNetraEntry>(
                       instance: widget.instance,
                       controller: _controller,
                     ),
@@ -224,21 +224,21 @@ class _LogarteDashboardScreenState extends State<LogarteDashboardScreen> {
   }
 }
 
-class _List<T extends LogarteEntry> extends StatefulWidget {
+class _List<T extends NetraEntry> extends StatefulWidget {
   const _List({
     Key? key,
     required this.instance,
     required this.controller,
   }) : super(key: key);
 
-  final Logarte instance;
+  final Netra instance;
   final TextEditingController controller;
 
   @override
   State<_List<T>> createState() => _ListState<T>();
 }
 
-class _ListState<T extends LogarteEntry> extends State<_List<T>> {
+class _ListState<T extends NetraEntry> extends State<_List<T>> {
   final ScrollController _scrollController = ScrollController();
 
   @override
@@ -249,7 +249,7 @@ class _ListState<T extends LogarteEntry> extends State<_List<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final List<LogarteEntry> logs = T == LogarteEntry
+    final List<NetraEntry> logs = T == NetraEntry
         ? widget.instance.logs.value
         : widget.instance.logs.value.whereType<T>().toList();
 
@@ -257,7 +257,7 @@ class _ListState<T extends LogarteEntry> extends State<_List<T>> {
       animation: widget.controller,
       builder: (_, __) {
         final String search = widget.controller.text.toLowerCase();
-        final List<LogarteEntry> filtered = logs.where((log) {
+        final List<NetraEntry> filtered = logs.where((log) {
           return log.contents.any(
             (content) => content.toLowerCase().contains(search),
           );
@@ -292,9 +292,9 @@ class _ListState<T extends LogarteEntry> extends State<_List<T>> {
               sliver: SliverList.separated(
                 itemCount: filtered.length,
                 itemBuilder: (context, index) {
-                  final LogarteEntry entry = filtered[index];
+                  final NetraEntry entry = filtered[index];
 
-                  return LogarteEntryItem(
+                  return NetraEntryItem(
                     entry,
                     instance: widget.instance,
                   );

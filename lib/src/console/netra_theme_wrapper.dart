@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-class LogarteThemeWrapper extends StatelessWidget {
+class NetraThemeWrapper extends StatelessWidget {
   final Widget child;
 
-  const LogarteThemeWrapper({
+  const NetraThemeWrapper({
     Key? key,
     required this.child,
   }) : super(key: key);

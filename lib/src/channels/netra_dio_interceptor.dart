@@ -1,10 +1,10 @@
 import 'package:dio/dio.dart';
-import 'package:logarte/logarte.dart';
+import 'package:netra/netra.dart';
 
-class LogarteDioInterceptor extends Interceptor {
-  final Logarte _logarte;
+class NetraDioInterceptor extends Interceptor {
+  final Netra _netra;
 
-  LogarteDioInterceptor(this._logarte);
+  NetraDioInterceptor(this._netra);
 
   final _cache = <RequestOptions, DateTime>{};
 
@@ -23,15 +23,15 @@ class LogarteDioInterceptor extends Interceptor {
     final sentAt = _cache[response.requestOptions];
     final receivedAt = DateTime.now();
 
-    _logarte.network(
-      request: NetworkRequestLogarteEntry(
+    _netra.network(
+      request: NetworkRequestNetraEntry(
         url: response.requestOptions.uri.toString(),
         method: response.requestOptions.method,
         headers: response.requestOptions.headers,
         body: response.requestOptions.data,
         sentAt: sentAt,
       ),
-      response: NetworkResponseLogarteEntry(
+      response: NetworkResponseNetraEntry(
         statusCode: response.statusCode,
         headers: responseHeaders,
         body: response.data,
@@ -49,14 +49,14 @@ class LogarteDioInterceptor extends Interceptor {
       (key, value) => MapEntry(key, value.join(', ')),
     );
 
-    _logarte.network(
-      request: NetworkRequestLogarteEntry(
+    _netra.network(
+      request: NetworkRequestNetraEntry(
         url: err.requestOptions.uri.toString(),
         method: err.requestOptions.method,
         headers: err.requestOptions.headers,
         body: err.requestOptions.data,
       ),
-      response: NetworkResponseLogarteEntry(
+      response: NetworkResponseNetraEntry(
         statusCode: err.response?.statusCode ?? 0,
         headers: responseHeaders,
         body: err.response?.data,

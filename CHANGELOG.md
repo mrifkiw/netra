@@ -1,3 +1,10 @@
+# 0.1.0
+
+* Forked from [Logarte](https://github.com/kamranbekirovyz/logarte) 1.6.0 and renamed to Netra. Behaviour is unchanged.
+* The old `Logarte*` class names still work as deprecated aliases and will be removed in the next release.
+
+The entries below are from Logarte, before the fork.
+
 # 1.6.0
 
 * Added a button in the console to hide or show the floating button.

@@ -2,14 +2,14 @@ import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:logarte/src/console/logarte_auth_screen.dart';
-import 'package:logarte/src/console/logarte_button_controller.dart';
-import 'package:logarte/src/extensions/object_extensions.dart';
-import 'package:logarte/src/extensions/route_extensions.dart';
-import 'package:logarte/src/models/logarte_entry.dart';
-import 'package:logarte/src/models/navigation_action.dart';
+import 'package:netra/src/console/netra_auth_screen.dart';
+import 'package:netra/src/console/netra_button_controller.dart';
+import 'package:netra/src/extensions/object_extensions.dart';
+import 'package:netra/src/extensions/route_extensions.dart';
+import 'package:netra/src/models/netra_entry.dart';
+import 'package:netra/src/models/navigation_action.dart';
 
-class Logarte {
+class Netra {
   final String? password;
   final bool ignorePassword;
   final Function(String data)? onShare;
@@ -20,7 +20,7 @@ class Logarte {
   final bool disableDebugConsoleLogs;
   final Widget? customTab;
 
-  Logarte({
+  Netra({
     this.password,
     this.ignorePassword = !kReleaseMode,
     this.onShare,
@@ -33,17 +33,17 @@ class Logarte {
   });
 
   /// Controls the floating button that opens the console.
-  late final LogarteButtonController button = LogarteButtonController(this);
+  late final NetraButtonController button = NetraButtonController(this);
 
-  final logs = ValueNotifier(<LogarteEntry>[]);
-  void _add(LogarteEntry entry) {
+  final logs = ValueNotifier(<NetraEntry>[]);
+  void _add(NetraEntry entry) {
     if (logs.value.length > logBufferLength) {
       logs.value.removeAt(0);
     }
     logs.value = [entry, ...logs.value];
   }
 
-  @Deprecated('Use logarte.log() instead')
+  @Deprecated('Use netra.log() instead')
   void info(
     Object? message, {
     bool write = true,
@@ -70,7 +70,7 @@ class Logarte {
     );
   }
 
-  @Deprecated('Use logarte.log() instead')
+  @Deprecated('Use netra.log() instead')
   void error(
     Object? message, {
     StackTrace? stackTrace,
@@ -83,8 +83,8 @@ class Logarte {
   }
 
   void network({
-    required NetworkRequestLogarteEntry request,
-    required NetworkResponseLogarteEntry response,
+    required NetworkRequestNetraEntry request,
+    required NetworkResponseNetraEntry response,
     bool write = true,
   }) {
     try {
@@ -114,7 +114,7 @@ class Logarte {
       );
 
       _add(
-        NetworkLogarteEntry(
+        NetworkNetraEntry(
           request: request,
           response: response,
         ),
@@ -131,14 +131,14 @@ class Logarte {
     if (!disableDebugConsoleLogs) {
       developer.log(
         message.toString(),
-        name: 'logarte',
+        name: 'netra',
         stackTrace: stackTrace,
       );
     }
 
     if (write) {
       _add(
-        PlainLogarteEntry(
+        PlainNetraEntry(
           '${message.toString()}${stackTrace != null ? '\n\n$stackTrace' : ''}',
           source: source,
         ),
@@ -153,7 +153,7 @@ class Logarte {
   }) {
     try {
       if ([route.routeName, previousRoute.routeName]
-          .any((e) => e?.contains('/logarte') == true)) {
+          .any((e) => e?.contains('/netra') == true)) {
         return;
       }
 
@@ -167,7 +167,7 @@ class Logarte {
       _log(message, write: false);
 
       _add(
-        NavigatorLogarteEntry(
+        NavigatorNetraEntry(
           route: route,
           previousRoute: previousRoute,
           action: action,
@@ -188,7 +188,7 @@ class Logarte {
       );
 
       _add(
-        DatabaseLogarteEntry(
+        DatabaseNetraEntry(
           target: target,
           value: value,
           source: source,
@@ -213,8 +213,8 @@ class Logarte {
   Future<void> openConsole(BuildContext context) async {
     return Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => LogarteAuthScreen(this),
-        settings: const RouteSettings(name: '/logarte_auth'),
+        builder: (_) => NetraAuthScreen(this),
+        settings: const RouteSettings(name: '/netra_auth'),
       ),
     );
   }

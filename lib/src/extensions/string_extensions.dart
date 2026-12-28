@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-extension LogarteStringXs on String {
+extension NetraStringXs on String {
   Future<void> copyToClipboard(BuildContext context) {
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()

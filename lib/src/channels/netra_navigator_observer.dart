@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:logarte/src/logarte.dart';
-import 'package:logarte/src/models/navigation_action.dart';
+import 'package:netra/src/netra.dart';
+import 'package:netra/src/models/navigation_action.dart';
 
-class LogarteNavigatorObserver extends NavigatorObserver {
-  final Logarte _logarte;
+class NetraNavigatorObserver extends NavigatorObserver {
+  final Netra _netra;
 
-  LogarteNavigatorObserver(this._logarte);
+  NetraNavigatorObserver(this._netra);
 
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    _logarte.navigation(
+    _netra.navigation(
       route: route,
       previousRoute: previousRoute,
       action: NavigationAction.push,
@@ -18,7 +18,7 @@ class LogarteNavigatorObserver extends NavigatorObserver {
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    _logarte.navigation(
+    _netra.navigation(
       route: route,
       previousRoute: previousRoute,
       action: NavigationAction.pop,
@@ -27,7 +27,7 @@ class LogarteNavigatorObserver extends NavigatorObserver {
 
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    _logarte.navigation(
+    _netra.navigation(
       route: route,
       previousRoute: previousRoute,
       action: NavigationAction.remove,
@@ -36,7 +36,7 @@ class LogarteNavigatorObserver extends NavigatorObserver {
 
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
-    _logarte.navigation(
+    _netra.navigation(
       route: newRoute,
       previousRoute: oldRoute,
       action: NavigationAction.replace,

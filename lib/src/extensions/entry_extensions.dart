@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
-import 'package:logarte/logarte.dart';
+import 'package:netra/netra.dart';
 
-extension LogarteNetworkEntryXs on NetworkLogarteEntry {
+extension NetraNetworkEntryXs on NetworkNetraEntry {
   String get asReadableDuration {
     if (request.sentAt == null || response.receivedAt == null) {
       return 'N/A ms';

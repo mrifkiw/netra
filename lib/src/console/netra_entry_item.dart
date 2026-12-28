@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:logarte/logarte.dart';
-import 'package:logarte/src/console/expandable_text.dart';
-import 'package:logarte/src/console/network_log_entry_details_screen.dart';
-import 'package:logarte/src/extensions/entry_extensions.dart';
-import 'package:logarte/src/extensions/route_extensions.dart';
-import 'package:logarte/src/extensions/string_extensions.dart';
+import 'package:netra/netra.dart';
+import 'package:netra/src/console/expandable_text.dart';
+import 'package:netra/src/console/network_log_entry_details_screen.dart';
+import 'package:netra/src/extensions/entry_extensions.dart';
+import 'package:netra/src/extensions/route_extensions.dart';
+import 'package:netra/src/extensions/string_extensions.dart';
 
-class LogarteEntryItem extends StatelessWidget {
-  final LogarteEntry entry;
-  final Logarte instance;
+class NetraEntryItem extends StatelessWidget {
+  final NetraEntry entry;
+  final Netra instance;
 
-  const LogarteEntryItem(
+  const NetraEntryItem(
     this.entry, {
     Key? key,
     required this.instance,
@@ -18,22 +18,22 @@ class LogarteEntryItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (entry is NetworkLogarteEntry) {
+    if (entry is NetworkNetraEntry) {
       return _NetworkItem(
-        entry: entry as NetworkLogarteEntry,
+        entry: entry as NetworkNetraEntry,
         instance: instance,
       );
-    } else if (entry is PlainLogarteEntry) {
+    } else if (entry is PlainNetraEntry) {
       return _PlainItem(
-        entry: entry as PlainLogarteEntry,
+        entry: entry as PlainNetraEntry,
       );
-    } else if (entry is DatabaseLogarteEntry) {
+    } else if (entry is DatabaseNetraEntry) {
       return _DatabaseItem(
-        entry: entry as DatabaseLogarteEntry,
+        entry: entry as DatabaseNetraEntry,
       );
-    } else if (entry is NavigatorLogarteEntry) {
+    } else if (entry is NavigatorNetraEntry) {
       return _NavigationItem(
-        entry: entry as NavigatorLogarteEntry,
+        entry: entry as NavigatorNetraEntry,
       );
     } else {
       return const FlutterLogo();
@@ -42,7 +42,7 @@ class LogarteEntryItem extends StatelessWidget {
 }
 
 class _PlainItem extends StatelessWidget {
-  final PlainLogarteEntry entry;
+  final PlainNetraEntry entry;
 
   const _PlainItem({
     Key? key,
@@ -85,7 +85,7 @@ class _PlainItem extends StatelessWidget {
 }
 
 class _NavigationItem extends StatelessWidget {
-  final NavigatorLogarteEntry entry;
+  final NavigatorNetraEntry entry;
 
   const _NavigationItem({
     Key? key,
@@ -140,8 +140,8 @@ class _NavigationItem extends StatelessWidget {
 }
 
 class _NetworkItem extends StatelessWidget {
-  final NetworkLogarteEntry entry;
-  final Logarte instance;
+  final NetworkNetraEntry entry;
+  final Netra instance;
 
   const _NetworkItem({
     Key? key,
@@ -161,7 +161,7 @@ class _NetworkItem extends StatelessWidget {
                 instance: instance,
               );
             },
-            settings: const RouteSettings(name: '/logarte_entry_details'),
+            settings: const RouteSettings(name: '/netra_entry_details'),
           ),
         );
       },
@@ -227,7 +227,7 @@ class _NetworkItem extends StatelessWidget {
 }
 
 class _DatabaseItem extends StatelessWidget {
-  final DatabaseLogarteEntry entry;
+  final DatabaseNetraEntry entry;
 
   const _DatabaseItem({
     Key? key,

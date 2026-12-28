@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:logarte/logarte.dart';
-import 'package:logarte/src/console/logarte_theme_wrapper.dart';
-import 'package:logarte/src/extensions/entry_extensions.dart';
-import 'package:logarte/src/extensions/object_extensions.dart';
-import 'package:logarte/src/extensions/string_extensions.dart';
+import 'package:netra/netra.dart';
+import 'package:netra/src/console/netra_theme_wrapper.dart';
+import 'package:netra/src/extensions/entry_extensions.dart';
+import 'package:netra/src/extensions/object_extensions.dart';
+import 'package:netra/src/extensions/string_extensions.dart';
 
 enum MenuItem { copy, copyCurl, share }
 
 class NetworkLogEntryDetailsScreen extends StatefulWidget {
-  final NetworkLogarteEntry entry;
-  final Logarte instance;
+  final NetworkNetraEntry entry;
+  final Netra instance;
 
   const NetworkLogEntryDetailsScreen(
     this.entry, {
@@ -56,7 +56,7 @@ class _NetworkLogEntryDetailsScreenState
 
   @override
   Widget build(BuildContext context) {
-    return LogarteThemeWrapper(
+    return NetraThemeWrapper(
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(

@@ -1,22 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:logarte/logarte.dart';
-import 'package:logarte/src/console/logarte_theme_wrapper.dart';
+import 'package:netra/netra.dart';
+import 'package:netra/src/console/netra_theme_wrapper.dart';
 
 T? ambiguate<T>(T? value) => value;
 
-class LogarteAuthScreen extends StatefulWidget {
-  final Logarte instance;
+class NetraAuthScreen extends StatefulWidget {
+  final Netra instance;
 
-  const LogarteAuthScreen(
+  const NetraAuthScreen(
     this.instance, {
     Key? key,
   }) : super(key: key);
 
   @override
-  State<LogarteAuthScreen> createState() => _LogarteAuthScreenState();
+  State<NetraAuthScreen> createState() => _NetraAuthScreenState();
 }
 
-class _LogarteAuthScreenState extends State<LogarteAuthScreen> {
+class _NetraAuthScreenState extends State<NetraAuthScreen> {
   static bool _isLoggedIn = false;
 
   bool get isLoggedIn => _isLoggedIn;
@@ -42,11 +42,11 @@ class _LogarteAuthScreenState extends State<LogarteAuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return LogarteThemeWrapper(
+    return NetraThemeWrapper(
       child: WillPopScope(
         onWillPop: () => Future.value(false),
         child: _isLoggedIn || _noPassword
-            ? LogarteDashboardScreen(widget.instance)
+            ? NetraDashboardScreen(widget.instance)
             : Scaffold(
                 appBar: AppBar(
                   automaticallyImplyLeading: false,
@@ -96,8 +96,8 @@ class _LogarteAuthScreenState extends State<LogarteAuthScreen> {
   void _goToDashboard() {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) => LogarteDashboardScreen(widget.instance),
-        settings: const RouteSettings(name: '/logarte_dashboard'),
+        builder: (_) => NetraDashboardScreen(widget.instance),
+        settings: const RouteSettings(name: '/netra_dashboard'),
       ),
     );
   }

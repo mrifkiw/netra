@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:logarte/logarte.dart';
+import 'package:netra/netra.dart';
 import 'package:share_plus/share_plus.dart';
 
-final Logarte logarte = Logarte(
+final Netra netra = Netra(
   onShare: Share.share,
   onExport: Share.share,
   password: '1234',
@@ -56,7 +56,7 @@ class App extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Logarte Example',
+      title: 'Netra Example',
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.dark,
       theme: ThemeData(
@@ -64,7 +64,7 @@ class App extends StatelessWidget {
         colorSchemeSeed: Colors.blueGrey.shade900,
       ),
       navigatorObservers: [
-        LogarteNavigatorObserver(logarte),
+        NetraNavigatorObserver(netra),
       ],
       home: const HomePage(),
     );
@@ -87,10 +87,10 @@ class HomePageState extends State<HomePage> {
 
     _dio = Dio()
       ..interceptors.add(
-        LogarteDioInterceptor(logarte),
+        NetraDioInterceptor(netra),
       );
 
-    logarte.attach(
+    netra.attach(
       context: context,
       visible: false,
     );
@@ -106,7 +106,7 @@ class HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Logarte Example'),
+        title: const Text('Netra Example'),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -114,8 +114,8 @@ class HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 16),
-            LogarteMagicalTap(
-              logarte: logarte,
+            NetraMagicalTap(
+              netra: netra,
               child: Container(
                 decoration: BoxDecoration(
                   color: Colors.blueGrey.shade50,
@@ -123,7 +123,7 @@ class HomePageState extends State<HomePage> {
                 ),
                 child: const ListTile(
                   leading: Icon(Icons.touch_app_rounded),
-                  title: Text('LogarteMagicalTap'),
+                  title: Text('NetraMagicalTap'),
                   subtitle: Text(
                     'Tap 10 times to attach the magical button.',
                   ),
@@ -132,12 +132,12 @@ class HomePageState extends State<HomePage> {
             ),
             ListTile(
               leading: const Icon(Icons.dashboard_outlined),
-              title: const Text('Logarte console'),
+              title: const Text('Netra console'),
               subtitle: const Text(
                 'Tap to open the console directly.',
               ),
               onTap: () {
-                logarte.openConsole(context);
+                netra.openConsole(context);
               },
             ),
             const Divider(
@@ -163,7 +163,7 @@ class HomePageState extends State<HomePage> {
                     await _dio.post(
                       'https://jsonplaceholder.typicode.com/posts',
                       data: {
-                        'title': 'Logarte Test Post',
+                        'title': 'Netra Test Post',
                         'body': 'This is a test post body',
                         'userId': 1,
                       },
@@ -225,7 +225,7 @@ class HomePageState extends State<HomePage> {
                 const SizedBox(height: 12),
                 FilledButton.tonalIcon(
                   onPressed: () {
-                    logarte.database(
+                    netra.database(
                       target: 'language',
                       value: 'en',
                       source: 'SharedPreferences',
@@ -245,7 +245,7 @@ class HomePageState extends State<HomePage> {
                         return const AlertDialog(
                           title: Text('Dialog'),
                           content: Text(
-                            'Opening of this dialog was logged to Logarte',
+                            'Opening of this dialog was logged to Netra',
                           ),
                         );
                       },
@@ -259,7 +259,7 @@ class HomePageState extends State<HomePage> {
                     try {
                       throw Exception('Exception');
                     } catch (e, s) {
-                      logarte.log(e, stackTrace: s);
+                      netra.log(e, stackTrace: s);
                     }
                   },
                   label: const Text('Exception'),
@@ -267,7 +267,7 @@ class HomePageState extends State<HomePage> {
                 ),
                 FilledButton.tonalIcon(
                   onPressed: () {
-                    logarte.log('Printed to console');
+                    netra.log('Printed to console');
                   },
                   label: const Text('Plain log'),
                   icon: const Icon(Icons.print_outlined),

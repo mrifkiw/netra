@@ -1,24 +1,24 @@
 import 'package:flutter/material.dart';
-import 'package:logarte/logarte.dart';
-import 'package:logarte/src/console/logarte_auth_screen.dart';
+import 'package:netra/netra.dart';
+import 'package:netra/src/console/netra_auth_screen.dart';
 
 const double _buttonSize = 52.0;
 const double _edgeMargin = 12.0;
 
 /// The draggable floating button that opens and closes the console.
-class LogarteButton extends StatefulWidget {
-  final Logarte instance;
+class NetraButton extends StatefulWidget {
+  final Netra instance;
 
-  const LogarteButton(
+  const NetraButton(
     this.instance, {
     Key? key,
   }) : super(key: key);
 
   @override
-  State<LogarteButton> createState() => _LogarteButtonState();
+  State<NetraButton> createState() => _NetraButtonState();
 }
 
-class _LogarteButtonState extends State<LogarteButton>
+class _NetraButtonState extends State<NetraButton>
     with SingleTickerProviderStateMixin {
   late final AnimationController _animationController;
   Animation<Offset>? _animation;
@@ -97,8 +97,8 @@ class _LogarteButtonState extends State<LogarteButton>
     } else {
       Navigator.of(context).push<void>(
         MaterialPageRoute(
-          builder: (_) => LogarteAuthScreen(widget.instance),
-          settings: const RouteSettings(name: '/logarte_auth'),
+          builder: (_) => NetraAuthScreen(widget.instance),
+          settings: const RouteSettings(name: '/netra_auth'),
         ),
       );
     }

@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-extension LogarteRouteXs on Route? {
+extension NetraRouteXs on Route? {
   String? get routeName {
     return this?.settings.name ?? 'unknown';
   }

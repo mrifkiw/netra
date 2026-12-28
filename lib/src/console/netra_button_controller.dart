@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:logarte/logarte.dart';
-import 'package:logarte/src/console/logarte_button.dart';
+import 'package:netra/netra.dart';
+import 'package:netra/src/console/netra_button.dart';
 
-/// Owns the floating button's lifecycle for a [Logarte] instance.
-class LogarteButtonController {
-  LogarteButtonController(this._logarte);
+/// Owns the floating button's lifecycle for a [Netra] instance.
+class NetraButtonController {
+  NetraButtonController(this._netra);
 
-  final Logarte _logarte;
+  final Netra _netra;
 
   /// Whether the button is shown, or about to be on the next frame.
   final ValueNotifier<bool> isVisible = ValueNotifier(false);
@@ -26,7 +26,7 @@ class LogarteButtonController {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
 
-    final entry = OverlayEntry(builder: (_) => LogarteButton(_logarte));
+    final entry = OverlayEntry(builder: (_) => NetraButton(_netra));
     _entry = entry;
     _overlay = overlay;
     isVisible.value = true;

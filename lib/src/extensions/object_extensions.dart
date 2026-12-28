@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
-extension LogarteNullableStringXs on Object? {
+extension NetraNullableStringXs on Object? {
   String get prettyJson {
     try {
       final source = this;

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:logarte/logarte.dart';
+import 'package:netra/netra.dart';
 
-/// A widget that detects taps and shows the [Logarte] widget when the user
-class LogarteMagicalTap extends StatefulWidget {
+/// A widget that detects taps and shows the [Netra] widget when the user
+class NetraMagicalTap extends StatefulWidget {
   /// The widget below this widget in the tree.
   final Widget child;
 
@@ -11,24 +11,24 @@ class LogarteMagicalTap extends StatefulWidget {
   /// Defaults to [HitTestBehavior.translucent].
   final HitTestBehavior behavior;
 
-  /// The [Logarte] instance to show when the user taps the widget.
-  final Logarte logarte;
+  /// The [Netra] instance to show when the user taps the widget.
+  final Netra netra;
 
-  /// Creates a new instance of [LogarteMagicalTap].
+  /// Creates a new instance of [NetraMagicalTap].
   ///
-  /// The [child] and [logarte] arguments are required.
-  const LogarteMagicalTap({
+  /// The [child] and [netra] arguments are required.
+  const NetraMagicalTap({
     Key? key,
     required this.child,
-    required this.logarte,
+    required this.netra,
     this.behavior = HitTestBehavior.translucent,
   }) : super(key: key);
 
   @override
-  State<LogarteMagicalTap> createState() => _LogarteMagicalTapState();
+  State<NetraMagicalTap> createState() => _NetraMagicalTapState();
 }
 
-class _LogarteMagicalTapState extends State<LogarteMagicalTap> {
+class _NetraMagicalTapState extends State<NetraMagicalTap> {
   late int _count;
 
   @override
@@ -46,7 +46,7 @@ class _LogarteMagicalTapState extends State<LogarteMagicalTap> {
         _count++;
 
         if (_count == 10) {
-          widget.logarte.button.show(context);
+          widget.netra.button.show(context);
         }
       },
       child: widget.child,

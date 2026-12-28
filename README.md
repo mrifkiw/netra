@@ -1,6 +1,8 @@
-# logarte
+# netra
 
 In-app debug console and logger for Flutter apps.
+
+Netra (Sanskrit for "eye") is a fork of [Logarte](https://github.com/kamranbekirovyz/logarte) by Kamran Bekirov. The screenshots below are from the original project.
 
 ## 📦 Features
 - 🚀 **In-app console**: Monitor your app inside your app
@@ -14,15 +16,7 @@ In-app debug console and logger for Flutter apps.
 
 |Console|API Request|Password|
 |---|---|---|
-|<img width="200" src="https://github.com/kamranbekirovyz/logarte/blob/main/res/s1.png?raw=true"/>|<img width="200" src="https://github.com/kamranbekirovyz/logarte/blob/main/res/s2.png?raw=true"/>|<img width="200" src="https://github.com/kamranbekirovyz/logarte/blob/main/res/s3.png?raw=true"/>
-
-## 🩵 Sponsors
-
-Want to say "thanks"? Check out our sponsors:
-
-<a href="https://userorient.com" target="_blank">
-	<img src="https://www.userorient.com/assets/extras/sponsor.png">
-</a>
+|<img width="200" src="https://github.com/mrifkiw/netra/blob/main/res/s1.png?raw=true"/>|<img width="200" src="https://github.com/mrifkiw/netra/blob/main/res/s2.png?raw=true"/>|<img width="200" src="https://github.com/mrifkiw/netra/blob/main/res/s3.png?raw=true"/>
 
 ## 🪚 Usage
 
@@ -30,17 +24,20 @@ Want to say "thanks"? Check out our sponsors:
 
 ```yaml
 dependencies:
-  logarte: ^0.2.1
+  netra:
+    git:
+      url: https://github.com/mrifkiw/netra.git
+      ref: main
 ```
 
 Then run `flutter pub get`.
 
 ### Initialize
 
-Create a global `Logarte` instance:
+Create a global `Netra` instance:
 
 ```dart
-final Logarte logarte = Logarte(
+final Netra netra = Netra(
     // Protect with password
     password: '1234',
     
@@ -76,38 +73,36 @@ Ideally, you should attach the floating button to the widget tree, then click it
 void initState() {
   super.initState();
   
-  logarte.attach(
+  netra.attach(
     context: context,
     visible: kDebugMode,
   );
 }
 ```
 
-This will attach the floating button when in debug mode. Curious how you can access it in production when it's not debug mode? Check below.
+This will attach the floating button when in debug mode.
 
-#### In production
+#### Without the floating button
 
-Logarte is as valuable in production mode as it is in debug mode. Whenever you find a bug, notice something not working, API requests failing, etc., you should be able to check the console and find why.
-
-Two ways to access in production:
+There are two other ways to open the console. Set a password if anyone outside your team can reach it: logs can contain tokens and personal data, and Netra does not redact them yet.
 
 ##### Hidden gesture trigger
 
-`LogarteMagicalTap` is a widget that attaches the floating button to the UI when tapped 10 times. Wrap any non-tappable widget, keep it secret, and make sure you've set a password while initializing.
+`NetraMagicalTap` is a widget that attaches the floating button to the UI when tapped 10 times. Wrap any non-tappable widget, keep it secret, and make sure you've set a password while initializing.
 
 ```dart
-LogarteMagicalTap(
-  logarte: logarte,
+NetraMagicalTap(
+  netra: netra,
   child: Text('App Version 1.0'),
 )
 ```
 
 ##### Manual trigger
 
-You might also have creative ideas on when and how to open the console. For example, I used a shake detection plugin and attached the floating button when the device was shaken 3 times consecutively. From my experience, this is extremely valuable. Why? Imagine: you've opened your app, went to deeper screens, and an API call failed. You say 'Thank God I've already integrated logarte. Let's open that console!' But you need to go to the page where you used `LogarteMagicalTap`, which might be too far or not visible at that stage of the app - maybe you're showing it on the profile page and you are on the login page. So be creative about where to add it and consider using shake detection or anything that would serve you better.
+Open the console from anywhere, for example from a shake gesture or a hidden settings item:
 
 ```dart
-logarte.openConsole(context);
+netra.openConsole(context);
 ```
 
 Different from the `.attach(context)` method, this will directly open the console (password page if set, else the console itself).
@@ -117,7 +112,7 @@ Different from the `.attach(context)` method, this will directly open the consol
 #### With Dio
 
 ```dart
-dio.interceptors.add(LogarteDioInterceptor(logarte));
+dio.interceptors.add(NetraDioInterceptor(netra));
 ```
 
 That's it? Yes, that's it. Now, all the network requests will be logged in both the debug and the graphical console.
@@ -127,14 +122,14 @@ That's it? Yes, that's it. Now, all the network requests will be logged in both 
 
 ```dart
 // After your HTTP request:
-logarte.network(
-  request: NetworkRequestLogarteEntry(
+netra.network(
+  request: NetworkRequestNetraEntry(
     method: 'POST',
     url: endpoint,
     headers: headers,
     body: body,
   ),
-  response: NetworkResponseLogarteEntry(
+  response: NetworkResponseNetraEntry(
     statusCode: response.statusCode,
     headers: response.headers,
     body: response.body,
@@ -145,23 +140,23 @@ logarte.network(
 ### Log messages
 
 ```dart
-logarte.log('Button clicked');
+netra.log('Button clicked');
 ```
 
-This will log messages in both your IDE's debug console and the in-app logarte console.
+This will log messages in both your IDE's debug console and the in-app netra console.
 
 ### Track navigation
 
 ```dart
 MaterialApp(
-  navigatorObservers: [LogarteNavigatorObserver(logarte)],
+  navigatorObservers: [NetraNavigatorObserver(netra)],
 )
 ```
 
 ### Track storage operations
 
 ```dart
-logarte.database(
+netra.database(
   target: 'language',
   value: 'en',
   source: 'SharedPreferences',
@@ -170,12 +165,12 @@ logarte.database(
 
 ### Add custom debug tab
 
-While initializing, you can pass a custom tab widget to the `Logarte` instance. This tab will be shown in the console.
+While initializing, you can pass a custom tab widget to the `Netra` instance. This tab will be shown in the console.
 
 This is useful when you want to add a custom tab to the console, for example, to change the environment, copy device's FCM token, clear local cache, etc.
 
 ```dart
-final Logarte logarte = Logarte(
+final Netra netra = Netra(
   ...
   customTab: const MyCustomTab(),
   ...
@@ -185,7 +180,8 @@ final Logarte logarte = Logarte(
 
 ## 🕹️ Example
 
-See the complete [example](https://github.com/kamranbekirovyz/logarte/blob/main/example/lib/main.dart) in this repository.
+See the complete [example](https://github.com/mrifkiw/netra/blob/main/example/lib/main.dart) in this repository.
 
 ## 📄 License
-MIT License - see [LICENSE](https://github.com/kamranbekirovyz/logarte/blob/main/LICENSE).
+
+MIT, see [LICENSE](LICENSE). Original work copyright Kamran Bekirov.

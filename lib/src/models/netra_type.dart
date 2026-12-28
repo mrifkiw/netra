@@ -1,4 +1,4 @@
-enum LogarteType {
+enum NetraType {
   plain,
   network,
   database,
