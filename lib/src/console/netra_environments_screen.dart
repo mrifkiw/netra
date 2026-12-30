@@ -124,7 +124,9 @@ class _NetraEnvironmentsScreenState extends State<NetraEnvironmentsScreen> {
     NetraEnvironment environment, {
     required bool isCurrent,
   }) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final details = environment.details;
     return Semantics(
       inMutuallyExclusiveGroup: true,
       checked: isCurrent,
@@ -139,8 +141,14 @@ class _NetraEnvironmentsScreenState extends State<NetraEnvironmentsScreen> {
                 color: isCurrent ? colors.primary : colors.onSurfaceVariant,
               ),
         title: Text(environment.name),
-        subtitle:
-            environment.details == null ? null : Text(environment.details!),
+        subtitle: details == null
+            ? null
+            : Text(
+                details,
+                style: details.contains('://')
+                    ? netraCode(theme).copyWith(color: colors.onSurfaceVariant)
+                    : null,
+              ),
         enabled: _next == null,
         onTap: () => _change(context, environment),
       ),

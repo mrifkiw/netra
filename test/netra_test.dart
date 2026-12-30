@@ -1719,7 +1719,8 @@ void main() {
         current = next.name;
       };
       final netra = await open(tester);
-      expect(find.text('https://staging.example.com'), findsOneWidget);
+      final address = find.text('https://staging.example.com');
+      expect(tester.widget<Text>(address).style!.fontFamily, 'monospace');
 
       await tester.tap(find.text('Staging'));
       await tester.pumpAndSettle();
