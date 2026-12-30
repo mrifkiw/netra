@@ -73,7 +73,7 @@ class _NetraButtonState extends State<NetraButton> {
     final hasGradient = theme.extension<NetraGradients>() != null;
 
     return AnimatedPositioned(
-      duration: _drag != null || media.disableAnimations
+      duration: _drag != null || NetraMotion.isReduced(context)
           ? Duration.zero
           : NetraMotion.settle,
       curve: NetraMotion.curve,

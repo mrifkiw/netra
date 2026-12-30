@@ -194,9 +194,10 @@ Curve: `Cubic(.16, 1, .3, 1)`.
 | An empty state or the password screen appears | Its gradient drifts, then rests | 14 s |
 | An entry is chosen on a tablet | Row tint blends, details fade in | 200 / 150 ms |
 
-- **Reduced motion:** with `MediaQuery.disableAnimations` on, every time above is
-  zero and there is no vibration. The end state is the same.
-- **Filter numbers** fade only when the last change was over a second ago.
+- **Reduced motion:** with `MediaQuery.disableAnimations` or iOS's Reduce Motion
+  on, every time above is zero and there is no vibration. The end state is the
+  same.
+- **Tab numbers** fade only when the last change was over a second ago.
 - **Bursts:** if more than three entries arrive in one update, or the last
   highlight is still running, there is no highlight. A busy log must not flicker.
 - **Nothing runs while idle.** No endless animation, except while a value is read, and none over the host app

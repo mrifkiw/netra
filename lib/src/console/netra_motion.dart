@@ -21,8 +21,11 @@ abstract final class NetraMotion {
 
   static const curve = Cubic(.16, 1, .3, 1);
 
+  /// iOS reports its Reduce Motion setting apart from the one in [MediaQuery].
   static bool isReduced(BuildContext context) =>
-      MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+      (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
+      WidgetsBinding
+          .instance.platformDispatcher.accessibilityFeatures.reduceMotion;
 
   /// [duration], or none with reduced motion.
   static Duration of(BuildContext context, Duration duration) =>
