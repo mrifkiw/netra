@@ -74,6 +74,11 @@ class Netra {
   /// with [openConsole].
   final bool floatingButton;
 
+  /// Whether the floating button becomes a pill around the camera, on phones
+  /// with a Dynamic Island or a centred camera hole. Other screens, and
+  /// landscape, keep the button.
+  final bool notch;
+
   /// How much of each request is kept.
   final NetraNetworkCapture networkCapture;
 
@@ -99,6 +104,7 @@ class Netra {
     this.theme,
     this.strings = const NetraStrings(),
     this.floatingButton = true,
+    this.notch = true,
     this.networkCapture = NetraNetworkCapture.summary,
     this.maxContentLength = 100000,
     NetraRedactor? redactor,

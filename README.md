@@ -112,6 +112,14 @@ The floating button now shows on every page in debug and profile builds. Drag it
 
 Netra lives in a layer above your app, with a navigator of its own. The console therefore stays open when your app changes its pages, and your navigator observers do not see it.
 
+#### The notch
+
+On a phone with a Dynamic Island or one centred camera hole, the button is a black pill around the camera instead. It shows the environment, if you [list them](#switch-the-environment), and how many problems are new. Tap it for a small panel with the last request and a button that opens the console. With a password, the panel leaves out the request until the console is unlocked.
+
+iOS and Android may keep touches on the status bar for themselves, so the pill also reacts to a tap just below it. The pill cannot be dragged. Other phones, tablets and landscape keep the floating button. To have the button everywhere, use `Netra(notch: false)`.
+
+There is room for about four letters, so give long names a short one: `NetraEnvironment('Staging', shortName: 'STG')`. Without it, Netra uses the first letters.
+
 #### Release builds
 
 The button does not show in release builds until you ask for it, with `netra.attach()` or with ten taps on a `NetraMagicalTap`. Set a password if anyone outside your team can reach it: Netra hides common secrets, but logs can still contain personal data. To turn everything off, use `Netra(enabled: false)`.

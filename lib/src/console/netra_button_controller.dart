@@ -30,6 +30,9 @@ class NetraButtonController {
   /// Whether the console is open. The button makes way for it.
   final ValueNotifier<bool> isConsoleOpen = ValueNotifier(false);
 
+  /// Whether the panel of the notch is open. Used by Netra itself.
+  final ValueNotifier<bool> isPanelOpen = ValueNotifier(false);
+
   final _problems = _ProblemCount();
 
   /// How many warnings, errors and failed requests came since the console was
@@ -161,9 +164,18 @@ class NetraButtonController {
   void setConsoleOpen(bool isOpen) {
     SchedulerBinding.instance.addPostFrameCallback((_) {
       isConsoleOpen.value = isOpen;
+      if (isOpen) isPanelOpen.value = false;
       _problems.reset();
     });
     SchedulerBinding.instance.ensureVisualUpdate();
+  }
+
+  /// Called when the notch goes away, for example because the phone turned.
+  void closePanelLater() {
+    if (!isPanelOpen.value) return;
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) => isPanelOpen.value = false)
+      ..ensureVisualUpdate();
   }
 
   /// Counts a problem, unless someone is looking at the console.

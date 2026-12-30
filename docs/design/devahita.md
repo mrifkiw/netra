@@ -170,6 +170,24 @@ All pairs have at least 5:1 contrast.
   `error` with `onError` text and edge. Text 12, bold, up to `9+`. It grows with
   the system text size. The button's label says the same in words.
 
+## Notch
+
+Replaces the floating button where a pill can wrap the camera.
+
+- **Where:** portrait, with a Dynamic Island or one centred camera hole. A wide
+  notch, a corner camera, landscape and the web keep the button.
+- **Island:** iOS does not report its place. It is estimated from the top inset
+  (59 or more), so check it on every new iPhone.
+- **Pill:** black with the dark theme's text in every app, 3 outside the cutout.
+  40 to the left for the environment, 24 to the right for new problems, in the
+  dark `error` colour. Text 12, bold. It does not follow the text size, as the
+  clock and battery leave no room; the panel does.
+- **Touch:** the closed pill can be touched up to 20 below the top inset,
+  because iOS and Android may keep touches on the status bar for themselves.
+- **Panel:** at most 360 wide and 70% high, corner 28. Environment, new problems,
+  last request, "Open console". Not the request while the console is locked.
+  A tap outside or back closes it.
+
 ## Micro-interactions
 
 Something moves only because the user touched it or it just changed.
@@ -191,6 +209,7 @@ Curve: `Cubic(.16, 1, .3, 1)`.
 | A live value is refreshed | Icon turns until the value is read | 600 ms a turn |
 | The password is wrong | Field moves 6 sideways, twice | 300 ms |
 | A sheet opens | Slides up | 300 ms |
+| The notch opens or closes | Grows from the camera | 300 ms |
 | An empty state or the password screen appears | Its gradient drifts, then rests | 14 s |
 | An entry is chosen on a tablet | Row tint blends, details fade in | 200 / 150 ms |
 

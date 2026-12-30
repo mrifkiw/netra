@@ -11,8 +11,10 @@ final Netra netra = Netra(
   password: '1234',
   environments: NetraEnvironments(
     all: const [
-      NetraEnvironment('Development', details: 'https://dev.example.com'),
-      NetraEnvironment('Staging', details: 'https://staging.example.com'),
+      NetraEnvironment('Development',
+          shortName: 'DEV', details: 'https://dev.example.com'),
+      NetraEnvironment('Staging',
+          shortName: 'STG', details: 'https://staging.example.com'),
       NetraEnvironment('Production', details: 'https://api.example.com'),
     ],
     current: () => environment,

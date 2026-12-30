@@ -21,6 +21,7 @@ class NetraStrings {
     this.showButton = 'Show floating button',
     this.hideButton = 'Hide floating button',
     this.openConsole = 'Open console',
+    this.closePanel = 'Close panel',
     this.newProblems = _newProblems,
     this.all = 'All',
     this.problems = 'Problems',
@@ -110,6 +111,7 @@ class NetraStrings {
   final String showButton;
   final String hideButton;
   final String openConsole;
+  final String closePanel;
   final String Function(int count) newProblems;
 
   final String all;

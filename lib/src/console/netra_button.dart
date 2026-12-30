@@ -2,9 +2,11 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:netra/src/console/netra_button_controller.dart';
+import 'package:netra/src/console/netra_cutout.dart';
 import 'package:netra/src/console/netra_effects.dart';
 import 'package:netra/src/console/netra_gradients.dart';
 import 'package:netra/src/console/netra_motion.dart';
+import 'package:netra/src/console/netra_notch.dart';
 import 'package:netra/src/console/netra_shell.dart';
 import 'package:netra/src/console/ui/netra_icons.dart';
 import 'package:netra/src/netra.dart';
@@ -13,7 +15,8 @@ const double _size = 52;
 const double _margin = 12;
 
 /// The button that floats over the app and opens the console. It can be
-/// dragged and rests at the nearest side.
+/// dragged and rests at the nearest side. On a phone with a small cutout it is
+/// a [NetraNotch] instead.
 class NetraButton extends StatefulWidget {
   final Netra instance;
 
@@ -45,11 +48,24 @@ class _NetraButtonState extends State<NetraButton> {
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<Offset>(
-        valueListenable: _controller.position,
-        builder: (context, position, _) =>
-            _positioned(context, _drag ?? position),
+  Widget build(BuildContext context) {
+    final cutout =
+        widget.instance.notch ? netraCutoutOf(MediaQuery.of(context)) : null;
+    if (cutout != null) {
+      return Positioned.fill(
+        child: NetraNotch(
+          widget.instance,
+          cutout: cutout,
+          appContext: () => _appContext,
+        ),
       );
+    }
+    return ValueListenableBuilder<Offset>(
+      valueListenable: _controller.position,
+      builder: (context, position, _) =>
+          _positioned(context, _drag ?? position),
+    );
+  }
 
   Widget _positioned(BuildContext context, Offset position) {
     final instance = widget.instance;

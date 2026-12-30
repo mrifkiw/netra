@@ -31,6 +31,9 @@ class NetraHostState extends State<NetraHost> with WidgetsBindingObserver {
   bool _isCovered = false;
   Route<void>? _console;
 
+  /// Whether back closes something of Netra's, not a page of the app.
+  bool get _ownsBack => _isOpen || widget.instance.button.isPanelOpen.value;
+
   /// What the app last told the platform about the back button.
   bool _appCanPop = false;
 
@@ -38,8 +41,20 @@ class NetraHostState extends State<NetraHost> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _listenBeforeApp();
-    widget.instance.button.addHost(this);
+    widget.instance.button
+      ..addHost(this)
+      ..isPanelOpen.addListener(_onPanelChanged);
   }
+
+  void _onPanelChanged() {
+    // Also hides the app behind it from screen readers.
+    setState(() {});
+    _tellPlatformAboutBack();
+  }
+
+  void _tellPlatformAboutBack() =>
+      NavigationNotification(canHandlePop: _ownsBack || _appCanPop)
+          .dispatch(context);
 
   /// The back button goes to the first observer that wants it. The app itself
   /// started to listen earlier, and would close its page behind the console.
@@ -59,14 +74,20 @@ class NetraHostState extends State<NetraHost> with WidgetsBindingObserver {
   void didUpdateWidget(NetraHost oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (identical(oldWidget.instance, widget.instance)) return;
-    oldWidget.instance.button.removeHost(this);
-    widget.instance.button.addHost(this);
+    oldWidget.instance.button
+      ..removeHost(this)
+      ..isPanelOpen.removeListener(_onPanelChanged);
+    widget.instance.button
+      ..addHost(this)
+      ..isPanelOpen.addListener(_onPanelChanged);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    widget.instance.button.removeHost(this);
+    widget.instance.button
+      ..removeHost(this)
+      ..isPanelOpen.removeListener(_onPanelChanged);
     super.dispose();
   }
 
@@ -75,7 +96,7 @@ class NetraHostState extends State<NetraHost> with WidgetsBindingObserver {
     if (_console?.isActive ?? false) return;
     if (!_isOpen) {
       setState(() => _isOpen = true);
-      const NavigationNotification(canHandlePop: true).dispatch(context);
+      _tellPlatformAboutBack();
       // Its navigator is there after the next frame.
       final ready = Completer<void>();
       SchedulerBinding.instance.addPostFrameCallback((_) => ready.complete());
@@ -116,7 +137,7 @@ class NetraHostState extends State<NetraHost> with WidgetsBindingObserver {
       _isOpen = false;
       _isCovered = false;
     });
-    NavigationNotification(canHandlePop: _appCanPop).dispatch(context);
+    _tellPlatformAboutBack();
   }
 
   void close() => _navigator.currentState?.popUntil((route) => route.isFirst);
@@ -144,7 +165,11 @@ class NetraHostState extends State<NetraHost> with WidgetsBindingObserver {
 
   @override
   Future<bool> didPopRoute() async {
-    if (!_isOpen) return false;
+    if (!_ownsBack) return false;
+    if (!_isOpen) {
+      widget.instance.button.isPanelOpen.value = false;
+      return true;
+    }
     await _navigator.currentState?.maybePop();
     return true;
   }
@@ -156,7 +181,7 @@ class NetraHostState extends State<NetraHost> with WidgetsBindingObserver {
   /// Takes an [Object], as Flutter 3.16 has no such event.
   // ignore: annotate_overrides
   bool handleStartBackGesture(Object event) {
-    if (!_isOpen) return false;
+    if (!_ownsBack) return false;
     final entries = <LocalHistoryEntry>[];
     for (final navigator in _appNavigators()) {
       Route<dynamic>? top;
@@ -180,8 +205,8 @@ class NetraHostState extends State<NetraHost> with WidgetsBindingObserver {
 
   bool _onAppNavigation(NavigationNotification notification) {
     _appCanPop = notification.canHandlePop;
-    // While the console is open, back belongs to it.
-    return _isOpen;
+    // While the console or the panel is open, back belongs to it.
+    return _ownsBack;
   }
 
   @override
@@ -194,7 +219,7 @@ class NetraHostState extends State<NetraHost> with WidgetsBindingObserver {
         Offstage(
           offstage: _isCovered,
           child: ExcludeSemantics(
-            excluding: _isOpen,
+            excluding: _ownsBack,
             child: ExcludeFocus(
               excluding: _isOpen,
               child: NotificationListener<NavigationNotification>(
