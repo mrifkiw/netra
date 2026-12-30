@@ -323,7 +323,43 @@ final Netra netra = Netra(
 
 If `onChange` throws, the console shows the error. Read the saved choice when your app starts, as Netra stores nothing. In builds that reach users, leave `environments` out or set a password.
 
+### Choose the tabs
+
+`tabs` holds all tabs of the console, in order. Add your own, leave some out or change the order. The console opens with the first one.
+
+```dart
+final Netra netra = Netra(
+  tabs: [
+    NetraTab.all,
+    NetraTab.problems,
+    NetraTab.network,
+
+    // Your own screen.
+    NetraTab(
+      label: 'Flags',
+      icon: Icons.flag_outlined,
+      builder: (context) => const FlagsTab(),
+      badge: changedFlags, // optional, a ValueListenable<int>
+    ),
+
+    // Your own filter of the log, with a count and search.
+    NetraTab.entries(
+      label: 'Payments',
+      icon: Icons.payment,
+      color: Colors.teal, // optional
+      where: (entry) =>
+          entry is NetworkNetraEntry && entry.request.url.contains('/payments'),
+      emptyTitle: 'No payments yet', // optional
+    ),
+  ],
+);
+```
+
+To only add tabs, start with `...NetraTab.defaults`. A tab with your own screen is built when it is first chosen and keeps its state until the console closes. It has your app's theme, and the full width on a tablet. `where` runs for every entry each time something is logged, so keep it quick.
+
 ### Add your own tools
+
+A tool opens as a page of its own, for what you need less often than a tab.
 
 Add screens of your own, for example to copy the device's FCM token or clear the local cache. They open from the Tools button in the console.
 

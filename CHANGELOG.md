@@ -10,6 +10,9 @@
 **Added**
 
 * `builder: netra.builder` attaches Netra to the whole app in one line. The console is a layer above the app: it stays open when the app changes its pages, and navigator observers do not see it. `attach` still works.
+* `Netra(tabs: ...)` sets the console's tabs and their order. `NetraTab` adds a tab with your own screen, and `NetraTab.entries` one with your own filter of the log.
+* On phones with a Dynamic Island or a centred camera hole, the floating button is a pill around the camera. It shows the environment and the number of new problems, and opens a small panel. `Netra(notch: false)` keeps the button.
+* `NetraEnvironment.shortName`, the text on that pill.
 * `openConsole()` needs no context with `builder`, and `closeConsole()` closes it.
 * The floating button shows how many problems are new, stays above the keyboard and keeps its place. `button.position` lets an app save it.
 * `captureErrors()` records uncaught errors and passes them on.

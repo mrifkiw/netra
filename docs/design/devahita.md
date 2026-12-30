@@ -154,7 +154,7 @@ All pairs have at least 5:1 contrast.
   tag (`GET`, `WARN`, `DB`) starts the supporting line, so no words are lost.
 - **Problem row:** a warning or error message uses the status seat. A failed
   request keeps its network seat, and its status code is red, as today.
-- **Filter chips:** a 20 icon in the kind's colour. In a selected chip it takes
+- **Tab chips:** a 20 icon in the kind's colour. In a selected chip it takes
   the `onPrimary` colour.
 - **Details:** the same seat, 44, beside the title.
 - **Tools menu:** an app's own tools use the icon colour of Logs, as Netra cannot know what
@@ -199,8 +199,8 @@ Curve: `Cubic(.16, 1, .3, 1)`.
 | The floating button is pressed | Shrinks to 0.94 | 150 ms |
 | The first new problem is counted on the floating button | Number fades in and drops 8 | 200 ms |
 | The floating button is let go after a drag | Slides to the side, as today | 250 ms |
-| A filter is chosen | Chip colour blends | 200 ms |
-| A filter's number changes | New number fades in | 200 ms |
+| A tab is chosen | Chip colour blends | 200 ms |
+| A tab's number changes | New number fades in | 200 ms |
 | Entries arrive while at the top | Their tint fades out; rows do not slide | 350 ms |
 | The "new entries" button appears | Fades in and drops 8 | 200 ms |
 | Something is copied | Copy icon becomes a tick for 1.5 s, light vibration | 200 ms |
@@ -256,7 +256,7 @@ Two panes
   320 to 420
 ```
 
-- Filters, search and tools stay at the bottom of the list pane, near the thumb.
+- Tabs, search and tools stay at the bottom of the list pane, near the thumb.
 - Tapping a row shows it in the right pane without opening a page. Its row keeps
   the tint. New entries never change what is shown.
 - With nothing chosen, the right pane says "Choose an entry to see its details".
@@ -266,6 +266,8 @@ Two panes
   full stays open until another is chosen.
 - Live values use the same two panes: names left, value right.
 - An app's own tool opens as a full page, since its needs are unknown.
+- An app's own tab has the full width and no search field. The chosen entry
+  returns with the tabs that show entries.
 - Facts and messages are at most 720 wide. JSON and code use the full pane.
 - Snack bars float and are at most 480 wide. The password form stays at 480.
 

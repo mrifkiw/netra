@@ -9,6 +9,7 @@ export 'src/models/netra_environment.dart';
 export 'src/models/netra_inspector.dart';
 export 'src/models/netra_level.dart';
 export 'src/models/netra_network_capture.dart';
+export 'src/models/netra_tab.dart' show NetraTab;
 export 'src/models/netra_tool.dart';
 export 'src/models/netra_type.dart';
 export 'src/redaction/netra_redactor.dart';

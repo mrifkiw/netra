@@ -15,6 +15,7 @@ import 'package:netra/src/models/netra_environment.dart';
 import 'package:netra/src/models/netra_inspector.dart';
 import 'package:netra/src/models/netra_level.dart';
 import 'package:netra/src/models/netra_network_capture.dart';
+import 'package:netra/src/models/netra_tab.dart';
 import 'package:netra/src/models/netra_tool.dart';
 import 'package:netra/src/redaction/netra_redactor.dart';
 import 'package:netra/src/store/netra_logs.dart';
@@ -42,7 +43,7 @@ class Netra {
   /// Whether to stop writing to the IDE's debug console as well.
   final bool disableDebugConsoleLogs;
 
-  @Deprecated('Use tools instead')
+  @Deprecated('Use tabs or tools instead')
   final Widget? customTab;
 
   final List<NetraTool> _tools;
@@ -59,6 +60,11 @@ class Netra {
         builder: (_) => customTab!,
       ),
   ];
+
+  /// The console's tabs, in order. It opens with the first one.
+  ///
+  /// To add some of your own, use `[...NetraTab.defaults, NetraTab(...)]`.
+  final List<NetraTab> tabs;
 
   /// The environments the console can switch the app to. Null: no switcher.
   final NetraEnvironments? environments;
@@ -98,8 +104,9 @@ class Netra {
     this.onRocketDoubleTapped,
     this.logBufferLength = 2500,
     this.disableDebugConsoleLogs = false,
-    @Deprecated('Use tools instead') this.customTab,
+    @Deprecated('Use tabs or tools instead') this.customTab,
     List<NetraTool> tools = const [],
+    this.tabs = NetraTab.defaults,
     this.environments,
     this.theme,
     this.strings = const NetraStrings(),
@@ -108,7 +115,8 @@ class Netra {
     this.networkCapture = NetraNetworkCapture.summary,
     this.maxContentLength = 100000,
     NetraRedactor? redactor,
-  })  : redactor = redactor ?? NetraRedactor(),
+  })  : assert(tabs.isNotEmpty, 'The console needs at least one tab.'),
+        redactor = redactor ?? NetraRedactor(),
         _tools = tools;
 
   /// Controls the floating button that opens the console.

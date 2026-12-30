@@ -12,10 +12,14 @@ class NetraPanes extends StatelessWidget {
     Key? key,
     required this.list,
     required this.details,
+    this.showsDetails = true,
   }) : super(key: key);
 
   final Widget list;
   final Widget details;
+
+  /// When false, the list has all of the width.
+  final bool showsDetails;
 
   /// Whether the panes around [context] show the details beside the list.
   static bool areTwo(BuildContext context) =>
@@ -36,7 +40,7 @@ class NetraPanes extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
-          final areTwo = _fit(context, width);
+          final areTwo = showsDetails && _fit(context, width);
           final listWidth =
               areTwo ? min(max(width * .38, 320.0), 420.0) : width;
           final isLtr = Directionality.of(context) == TextDirection.ltr;

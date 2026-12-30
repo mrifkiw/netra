@@ -21,6 +21,22 @@ final Netra netra = Netra(
     // A real app also saves this and points its HTTP client to the server.
     onChange: (next) => environment = next.name,
   ),
+  tabs: [
+    ...NetraTab.defaults,
+    NetraTab.entries(
+      label: 'Changes',
+      icon: Icons.edit_outlined,
+      emptyTitle: 'Nothing sent yet',
+      emptyBody: 'Requests that change something appear here.',
+      where: (entry) =>
+          entry is NetworkNetraEntry && entry.request.method != 'GET',
+    ),
+    NetraTab(
+      label: 'Flags',
+      icon: Icons.flag_outlined,
+      builder: (_) => const FlagsTab(),
+    ),
+  ],
   tools: [
     NetraTool(
       label: 'Device',
@@ -328,6 +344,29 @@ class HomePageState extends State<HomePage> {
       ),
     );
   }
+}
+
+class FlagsTab extends StatefulWidget {
+  const FlagsTab({super.key});
+
+  @override
+  State<FlagsTab> createState() => _FlagsTabState();
+}
+
+class _FlagsTabState extends State<FlagsTab> {
+  final _flags = {'New checkout': true, 'Dark maps': false};
+
+  @override
+  Widget build(BuildContext context) => ListView(
+        children: [
+          for (final flag in _flags.entries)
+            SwitchListTile(
+              title: Text(flag.key),
+              value: flag.value,
+              onChanged: (value) => setState(() => _flags[flag.key] = value),
+            ),
+        ],
+      );
 }
 
 class DeviceTool extends StatefulWidget {
