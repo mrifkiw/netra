@@ -619,6 +619,11 @@ void main() {
       await tester.tap(find.text('Server'));
       await tester.pumpAndSettle();
       expect(find.text('mine'), findsOneWidget);
+      // Its background fills the page below the bar.
+      final page = tester.getRect(find
+          .ancestor(of: find.text('mine'), matching: find.byType(Material))
+          .first);
+      expect(page.size, const Size(400, 800 - 68));
     });
 
     test('every colour pair can be read', () {

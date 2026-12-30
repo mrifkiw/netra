@@ -47,7 +47,11 @@ class NetraShell extends StatelessWidget {
     if (theme == null) return child;
     return Theme(
       data: theme,
-      child: Material(color: theme.scaffoldBackgroundColor, child: child),
+      child: Material(
+        color: theme.scaffoldBackgroundColor,
+        // Fills the page, also below a short screen.
+        child: Align(alignment: Alignment.topLeft, child: child),
+      ),
     );
   }
 

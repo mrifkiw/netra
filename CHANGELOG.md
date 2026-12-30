@@ -17,6 +17,8 @@
 
 **Fixed**
 
+* The console kept its animations with Reduce Motion on iOS.
+* The background of a tool's page stopped where its content ended.
 * Calling `openConsole` twice opened the console twice.
 * From a page with its own navigator, such as a tab, the console opened inside that page.
 * `isOverlayAttached` stayed true after the button's navigator was gone.
