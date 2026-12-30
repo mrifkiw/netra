@@ -127,6 +127,8 @@ abstract final class NetraTheme {
         foregroundColor: ink,
         elevation: 0,
         scrolledUnderElevation: 0,
+        // iOS would centre only the titles beside fewer than two buttons.
+        centerTitle: false,
         titleTextStyle: _text(20, FontWeight.w600, height: 1.2, color: ink),
       ),
       inputDecorationTheme: InputDecorationTheme(

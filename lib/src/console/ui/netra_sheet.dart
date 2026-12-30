@@ -40,12 +40,22 @@ Future<T?> showNetraSheet<T>(
       child: child,
     ),
     pageBuilder: (context, _, __) => themes.wrap(
-      _Sheet(
-        title: title,
-        close: close,
-        actions: actions,
-        child: Builder(builder: builder),
-      ),
+      Builder(builder: (context) {
+        final theme = Theme.of(context);
+        // Without the white icons of the bar that opened it.
+        return IconTheme(
+          data: theme.iconTheme,
+          child: IconButtonTheme(
+            data: theme.iconButtonTheme,
+            child: _Sheet(
+              title: title,
+              close: close,
+              actions: actions,
+              child: Builder(builder: builder),
+            ),
+          ),
+        );
+      }),
     ),
   );
 }

@@ -598,6 +598,36 @@ void main() {
       expect(shown.primaryColor, Colors.pink);
     });
 
+    testWidgets('page titles start beside the back button on iOS too',
+        (tester) async {
+      final netra = Netra(
+        disableDebugConsoleLogs: true,
+        theme: (_) => NetraTheme.light.copyWith(platform: TargetPlatform.iOS),
+      )..inspect('user', () => 1);
+      await tester.pumpWidget(MaterialApp(home: NetraDashboardScreen(netra)));
+      await tester.tap(find.text('Tools'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Live values'));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('Live values')).dx, 72);
+    });
+
+    testWidgets('a sheet from the bar has visible icons', (tester) async {
+      final netra = Netra(disableDebugConsoleLogs: true);
+      await tester.pumpWidget(MaterialApp(home: NetraDashboardScreen(netra)));
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      final close = find.descendant(
+        of: find.byTooltip('Close'),
+        matching: find.byType(RichText),
+      );
+      final colors = NetraTheme.light.colorScheme;
+      expect(
+        tester.widget<RichText>(close).text.style!.color,
+        anyOf(colors.onSurface, colors.onSurfaceVariant),
+      );
+    });
+
     testWidgets("a tool keeps the app's theme", (tester) async {
       final netra = Netra(
         disableDebugConsoleLogs: true,
